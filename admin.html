@@ -33,7 +33,7 @@
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: #0f172a; color: var(--text); font-size: 0.92rem;
     }
-    input[type="date"] { color-scheme: dark; }
+    input[type="date"], input[type="month"] { color-scheme: dark; }
     button, a.btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700;
@@ -68,6 +68,17 @@
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
+    /* Mode Switcher inside Monthly Report */
+    .mode-switch {
+      display: inline-flex; background: #0f172a; border: 1px solid var(--border);
+      border-radius: 10px; padding: 4px; gap: 4px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .mode-btn {
+      background: transparent; color: var(--muted); padding: 8px 14px; border-radius: 7px;
+      font-size: 0.85rem; font-weight: 700; border: none; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; }
+
     /* KPI Grid */
     .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
     @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
@@ -83,11 +94,21 @@
     .kpi.k-amber .val { color: #fbbf24; }
     .kpi.k-red .val { color: #f87171; }
 
+    /* Employee Profile Banner (Monthly Individual View) */
+    .emp-banner {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 13px 16px; margin-bottom: 14px;
+    }
+    .emp-banner h3 { font-size: 1.05rem; margin-bottom: 2px; }
+    .emp-banner p { font-size: 0.84rem; color: var(--muted); }
+
     /* Filter Toolbar */
     .toolbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px;
     }
     .toolbar .f { flex: 1; min-width: 145px; }
+    .toolbar .f.narrow { flex: 0 0 115px; min-width: 110px; }
     .toolbar .f.grow { flex: 1.6; min-width: 200px; }
     .toolbar .f-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -106,6 +127,7 @@
     tbody tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: rgba(59,130,246,0.07); }
     tbody tr.clickable { cursor: pointer; }
+    tbody tr.weekend-row { background: rgba(15,23,42,0.45); color: var(--muted); }
     .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
 
     /* Pills */
@@ -138,18 +160,36 @@
     }
     .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
+    /* Print-only formal header & signature footer */
     .print-only { display: none; }
+    .sig-grid {
+      display: none; grid-template-columns: repeat(3, 1fr); gap: 28px;
+      margin-top: 34px; padding-top: 12px; page-break-inside: avoid;
+    }
+    .sig-box { display: flex; flex-direction: column; gap: 38px; font-size: 0.82rem; color: #111; }
+    .sig-line { border-top: 1px solid #333; padding-top: 5px; }
+
     @media print {
-      body { background: #fff; color: #000; padding: 10px; }
-      .no-print, .portal-nav, .toolbar, .modal-bg { display: none !important; }
-      .print-only { display: block; margin-bottom: 10px; font-size: 0.9rem; color: #333; text-align: center; }
-      .logo-badge { box-shadow: none; padding: 0; }
-      .card, .kpi { background: #fff; border: 1px solid #ccc; color: #000; }
-      .kpi .val, .kpi .label, .kpi .sub, .title-bar p { color: #000; }
-      .table-wrap { border: 1px solid #999; }
-      thead th { background: #eee; color: #000; border-bottom: 1px solid #999; }
-      tbody td { border-bottom: 1px solid #ddd; color: #000; }
-      .pill { border: 1px solid #666; background: none !important; color: #000 !important; }
+      @page { size: A4; margin: 12mm; }
+      body { background: #fff; color: #000; padding: 0; font-size: 11px; }
+      .container { max-width: 100%; gap: 10px; }
+      .no-print, .portal-nav, .toolbar, .mode-switch, .modal-bg { display: none !important; }
+      .print-only { display: block; margin-bottom: 6px; font-size: 0.88rem; color: #222; text-align: center; }
+      .sig-grid { display: grid; }
+      .logo-badge { box-shadow: none; padding: 0; background: transparent; }
+      .logo-badge img { height: 42px; }
+      .title-bar h1 { font-size: 1.25rem; color: #000; }
+      .title-bar p { color: #333; font-size: 0.82rem; }
+      .card, .kpi, .emp-banner { background: #fff; border: 1px solid #bbb; color: #000; padding: 10px; border-radius: 6px; }
+      .kpi-grid { gap: 8px; }
+      .kpi .val { font-size: 1.3rem; color: #000 !important; }
+      .kpi .label, .kpi .sub, .emp-banner p, .meta-line { color: #333; }
+      .table-wrap { border: 1px solid #777; border-radius: 4px; overflow: visible; }
+      table { font-size: 0.78rem; }
+      thead th { background: #eee !important; color: #000; border-bottom: 1px solid #777; padding: 6px 8px; }
+      tbody td { border-bottom: 1px solid #ccc; color: #000; padding: 5px 8px; }
+      tbody tr.weekend-row { background: #f5f5f5 !important; color: #555; }
+      .pill { border: 1px solid #666; background: none !important; color: #000 !important; padding: 1px 6px; font-size: 0.7rem; }
     }
   </style>
 </head>
@@ -163,12 +203,12 @@
 
     <div class="title-bar">
       <h1>HR / Admin Attendance Portal</h1>
-      <p>Kolej Vokasional Kuching — Attendance Review &amp; Staff Face Enrollment</p>
+      <p>Kolej Vokasional Kuching — Attendance Review, Monthly Reports &amp; Staff Face Enrollment</p>
     </div>
 
     <!-- Step 1: Admin Sign-In -->
     <section class="card login-card" id="loginCard">
-      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports and manage face enrollment without accessing the database backend.</p>
+      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports, print monthly records, and manage face enrollment without accessing the database backend.</p>
       <div>
         <label for="adminSecret">Admin Secret</label>
         <input id="adminSecret" type="password" placeholder="Enter Admin Secret" autocomplete="current-password" />
@@ -185,6 +225,7 @@
       <nav class="portal-nav no-print">
         <div class="tabs">
           <button class="tab-btn active" data-tab="daily" type="button">Daily Summary</button>
+          <button class="tab-btn" data-tab="monthly" type="button">Monthly Report</button>
           <button class="tab-btn" data-tab="logs" type="button">Attendance Logs</button>
           <button class="tab-btn" data-tab="staff" type="button">Staff &amp; Enrollment</button>
         </div>
@@ -278,11 +319,153 @@
               </tbody>
             </table>
           </div>
+
+          <div class="sig-grid">
+            <div class="sig-box"><span>Prepared by (HR):</span><span class="sig-line">Name &amp; Date</span></div>
+            <div class="sig-box"><span>Verified by:</span><span class="sig-line">Head of Dept / Director</span></div>
+            <div class="sig-box"><span>Official Stamp:</span><span class="sig-line">Kolej Vokasional Kuching</span></div>
+          </div>
         </div>
       </section>
 
-      <!-- TAB 2: ATTENDANCE PUNCH LOGS -->
+      <!-- TAB 2: MONTHLY REPORT (BY DEPARTMENT OR BY EMPLOYEE NAME) -->
+      <section id="tab-monthly" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="print-only" id="monthlyPrintMeta"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi k-blue">
+            <span class="label" id="mkpi1Label">Staff Included</span>
+            <span class="val" id="mkpi1Val">0</span>
+            <span class="sub" id="mkpi1Sub">Selected scope</span>
+          </div>
+          <div class="kpi k-green">
+            <span class="label" id="mkpi2Label">Total Days Present</span>
+            <span class="val" id="mkpi2Val">0</span>
+            <span class="sub" id="mkpi2Sub">0 on time</span>
+          </div>
+          <div class="kpi k-amber">
+            <span class="label" id="mkpi3Label">Total Late Days</span>
+            <span class="val" id="mkpi3Val">0</span>
+            <span class="sub" id="mkpi3Sub">After work start</span>
+          </div>
+          <div class="kpi k-red">
+            <span class="label" id="mkpi4Label">Avg Attendance Rate</span>
+            <span class="val" id="mkpi4Val">0%</span>
+            <span class="sub" id="mkpi4Sub">Based on working days</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="mode-switch no-print">
+            <button class="mode-btn active" data-mode="dept" type="button">By Department (Summary)</button>
+            <button class="mode-btn" data-mode="employee" type="button">By Employee Name (Individual Timesheet)</button>
+          </div>
+
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="monthlyPicker">Month</label>
+              <input id="monthlyPicker" type="month" />
+            </div>
+            <div class="f">
+              <label for="monthlyDept">Department</label>
+              <select id="monthlyDept"><option value="">All Departments</option></select>
+            </div>
+            <div class="f grow hidden" id="monthlyEmpWrap">
+              <label for="monthlyEmpSelect">Select Employee (By Name)</label>
+              <select id="monthlyEmpSelect"><option value="">-- Choose Employee --</option></select>
+            </div>
+            <div class="f grow" id="monthlySearchWrap">
+              <label for="monthlySearch">Search Staff</label>
+              <input id="monthlySearch" type="text" placeholder="Filter by ID or full name..." />
+            </div>
+            <div class="f narrow" id="monthlyWorkDaysWrap">
+              <label for="monthlyWorkDays" title="Auto-calculated Mon–Fri working days; adjust for public holidays">Working Days</label>
+              <input id="monthlyWorkDays" type="number" min="1" max="31" value="22" />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="exportMonthlyBtn" type="button">Export CSV</button>
+              <button id="printMonthlyBtn" type="button">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <!-- Individual Employee Info Banner (shown only in Employee mode) -->
+          <div class="emp-banner hidden" id="monthlyEmpBanner">
+            <div>
+              <h3 id="empBannerName">—</h3>
+              <p id="empBannerDetails">—</p>
+            </div>
+            <div class="no-print">
+              <button class="secondary small" id="backToDeptBtn" type="button">← All Staff Summary</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="monthlyCountInfo">Select a month to generate report</span>
+            <span class="no-print" id="monthlyHint">Tip: Click any employee row to open their day-by-day monthly timesheet.</span>
+          </div>
+
+          <!-- View A: Monthly Summary By Department -->
+          <div class="table-wrap" id="monthlyDeptTableWrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Full Name</th>
+                  <th>Department</th>
+                  <th>Days Present</th>
+                  <th>On Time</th>
+                  <th>Late</th>
+                  <th>Absent</th>
+                  <th>Total Hours</th>
+                  <th>Attendance %</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyDeptTbody">
+                <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- View B: Monthly Day-by-Day Timesheet By Employee Name -->
+          <div class="table-wrap hidden" id="monthlyEmpTableWrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Day</th>
+                  <th>First Clock-In</th>
+                  <th>Last Clock-Out</th>
+                  <th>Total Hours</th>
+                  <th>Status</th>
+                  <th>Station / Source</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyEmpTbody">
+                <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">Select an employee to view their monthly timesheet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sig-grid">
+            <div class="sig-box">
+              <span id="sigLeftTitle">Prepared by (HR Officer):</span>
+              <span class="sig-line">Signature, Name &amp; Date</span>
+            </div>
+            <div class="sig-box">
+              <span>Verified by:</span>
+              <span class="sig-line">Head of Dept / Director</span>
+            </div>
+            <div class="sig-box">
+              <span>Official Stamp:</span>
+              <span class="sig-line">Kolej Vokasional Kuching</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ATTENDANCE PUNCH LOGS -->
       <section id="tab-logs" class="tab-panel hidden">
+        <div class="print-only" id="logsPrintMeta"></div>
         <div class="card">
           <div class="toolbar no-print">
             <div class="f">
@@ -316,6 +499,7 @@
             </div>
             <div class="f-btns">
               <button class="secondary" id="exportLogsBtn" type="button">Export CSV</button>
+              <button class="secondary" id="printLogsBtn" type="button">Print</button>
             </div>
           </div>
 
@@ -347,7 +531,7 @@
         </div>
       </section>
 
-      <!-- TAB 3: STAFF & FACE ENROLLMENT -->
+      <!-- TAB 4: STAFF & FACE ENROLLMENT -->
       <section id="tab-staff" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar no-print">
@@ -432,14 +616,22 @@
 
     let adminKey = sessionStorage.getItem("kvku_admin_secret") || "";
     let activeTab = "daily";
+    let monthlyMode = "dept"; // "dept" | "employee"
     let workStartTime = "08:00:00";
     let employees = [];
     let stations = [];
     let dailyLogs = [];
     let rangeLogs = [];
+    let monthlyLogs = [];
+    let loadedMonthKey = "";
     let currentDailyRows = [];
     let currentFilteredLogs = [];
+    let currentMonthlySummaryRows = [];
+    let currentMonthlyEmpRows = [];
     let serverToday = "";
+
+    const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
     const el = {
       loginCard: document.getElementById("loginCard"),
@@ -468,6 +660,42 @@
       exportDailyBtn: document.getElementById("exportDailyBtn"),
       printDailyBtn: document.getElementById("printDailyBtn"),
 
+      monthlyPrintMeta: document.getElementById("monthlyPrintMeta"),
+      mkpi1Label: document.getElementById("mkpi1Label"),
+      mkpi1Val: document.getElementById("mkpi1Val"),
+      mkpi1Sub: document.getElementById("mkpi1Sub"),
+      mkpi2Label: document.getElementById("mkpi2Label"),
+      mkpi2Val: document.getElementById("mkpi2Val"),
+      mkpi2Sub: document.getElementById("mkpi2Sub"),
+      mkpi3Label: document.getElementById("mkpi3Label"),
+      mkpi3Val: document.getElementById("mkpi3Val"),
+      mkpi3Sub: document.getElementById("mkpi3Sub"),
+      mkpi4Label: document.getElementById("mkpi4Label"),
+      mkpi4Val: document.getElementById("mkpi4Val"),
+      mkpi4Sub: document.getElementById("mkpi4Sub"),
+      monthlyPicker: document.getElementById("monthlyPicker"),
+      monthlyDept: document.getElementById("monthlyDept"),
+      monthlyEmpWrap: document.getElementById("monthlyEmpWrap"),
+      monthlyEmpSelect: document.getElementById("monthlyEmpSelect"),
+      monthlySearchWrap: document.getElementById("monthlySearchWrap"),
+      monthlySearch: document.getElementById("monthlySearch"),
+      monthlyWorkDaysWrap: document.getElementById("monthlyWorkDaysWrap"),
+      monthlyWorkDays: document.getElementById("monthlyWorkDays"),
+      exportMonthlyBtn: document.getElementById("exportMonthlyBtn"),
+      printMonthlyBtn: document.getElementById("printMonthlyBtn"),
+      monthlyEmpBanner: document.getElementById("monthlyEmpBanner"),
+      empBannerName: document.getElementById("empBannerName"),
+      empBannerDetails: document.getElementById("empBannerDetails"),
+      backToDeptBtn: document.getElementById("backToDeptBtn"),
+      monthlyCountInfo: document.getElementById("monthlyCountInfo"),
+      monthlyHint: document.getElementById("monthlyHint"),
+      monthlyDeptTableWrap: document.getElementById("monthlyDeptTableWrap"),
+      monthlyDeptTbody: document.getElementById("monthlyDeptTbody"),
+      monthlyEmpTableWrap: document.getElementById("monthlyEmpTableWrap"),
+      monthlyEmpTbody: document.getElementById("monthlyEmpTbody"),
+      sigLeftTitle: document.getElementById("sigLeftTitle"),
+
+      logsPrintMeta: document.getElementById("logsPrintMeta"),
       logFrom: document.getElementById("logFrom"),
       logTo: document.getElementById("logTo"),
       loadRangeBtn: document.getElementById("loadRangeBtn"),
@@ -478,6 +706,7 @@
       logsRangeInfo: document.getElementById("logsRangeInfo"),
       logsTbody: document.getElementById("logsTbody"),
       exportLogsBtn: document.getElementById("exportLogsBtn"),
+      printLogsBtn: document.getElementById("printLogsBtn"),
 
       staffEnrollFilter: document.getElementById("staffEnrollFilter"),
       staffDeptFilter: document.getElementById("staffDeptFilter"),
@@ -500,6 +729,8 @@
         .replace(/"/g, "&quot;");
     }
 
+    function pad2(n) { return String(n).padStart(2, "0"); }
+
     function setLoginStatus(msg, cls = "") {
       el.loginStatus.textContent = msg;
       el.loginStatus.className = "status" + (cls ? " " + cls : "");
@@ -519,6 +750,28 @@
       return await res.json();
     }
 
+    function getMonthMeta(ym) {
+      const [yStr, mStr] = String(ym || "").split("-");
+      const year = Number(yStr);
+      const month = Number(mStr); // 1..12
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const from = `${year}-${pad2(month)}-01`;
+      const to = `${year}-${pad2(month)}-${pad2(daysInMonth)}`;
+      const label = `${MONTH_NAMES[month - 1]} ${year}`;
+      // Auto-count Mon-Fri working days elapsed (up to today if current month, full month if past)
+      let elapsedWorkDays = 0;
+      let totalWorkDays = 0;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dow = new Date(year, month - 1, d).getDay();
+        if (dow === 0 || dow === 6) continue;
+        totalWorkDays++;
+        const ds = `${year}-${pad2(month)}-${pad2(d)}`;
+        if (!serverToday || ds <= serverToday) elapsedWorkDays++;
+      }
+      const defaultWorkDays = elapsedWorkDays > 0 ? elapsedWorkDays : totalWorkDays;
+      return { year, month, daysInMonth, from, to, label, defaultWorkDays, totalWorkDays };
+    }
+
     function populateFilters() {
       const depts = Array.from(new Set(employees.map(e => e.department).filter(Boolean))).sort();
       const buildDeptOptions = (sel) => {
@@ -528,12 +781,34 @@
         if (depts.includes(prev)) sel.value = prev;
       };
       buildDeptOptions(el.dailyDept);
+      buildDeptOptions(el.monthlyDept);
       buildDeptOptions(el.staffDeptFilter);
 
       const prevSt = el.logStation.value;
       el.logStation.innerHTML = '<option value="">All Stations</option>' +
         stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join("");
       if (stations.some(s => s.id === prevSt)) el.logStation.value = prevSt;
+
+      populateMonthlyEmployeeSelect();
+    }
+
+    function populateMonthlyEmployeeSelect() {
+      const dept = el.monthlyDept.value;
+      const prevEmp = el.monthlyEmpSelect.value;
+      const list = employees
+        .filter(e => String(e.status || "").toLowerCase() === "active")
+        .filter(e => !dept || e.department === dept)
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      el.monthlyEmpSelect.innerHTML = '<option value="">-- Select Employee --</option>' +
+        list.map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})${e.department ? " — " + esc(e.department) : ""}</option>`).join("");
+
+      if (list.some(e => e.id === prevEmp)) {
+        el.monthlyEmpSelect.value = prevEmp;
+      } else if (list.length > 0 && monthlyMode === "employee") {
+        el.monthlyEmpSelect.value = list[0].id;
+      }
     }
 
     function parseTimeToSeconds(hms) {
@@ -542,6 +817,7 @@
       return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
     }
 
+    // ================= TAB 1: DAILY SUMMARY =================
     function computeDailyRows() {
       const byEmp = new Map();
       for (const log of dailyLogs) {
@@ -573,27 +849,15 @@
         let status = "Absent";
         if (firstIn) {
           presentCount++;
-          if (firstIn > workStartTime) {
-            status = "Late";
-            lateCount++;
-          } else {
-            status = "On Time";
-            onTimeCount++;
-          }
+          if (firstIn > workStartTime) { status = "Late"; lateCount++; }
+          else { status = "On Time"; onTimeCount++; }
         } else {
           absentCount++;
         }
 
         rows.push({
-          id: emp.id,
-          name: emp.name,
-          department: emp.department || "-",
-          firstIn,
-          lastOut,
-          totalHours,
-          status,
-          punchCount: punches.length,
-          punches
+          id: emp.id, name: emp.name, department: emp.department || "-",
+          firstIn, lastOut, totalHours, status, punchCount: punches.length, punches
         });
       }
 
@@ -622,7 +886,7 @@
       });
 
       el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value})`;
-      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
+      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dept ? " • Department: " + dept : ""} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
 
       if (filtered.length === 0) {
         el.dailyTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
@@ -674,6 +938,300 @@
       el.detailModal.classList.add("open");
     }
 
+    // ================= TAB 2: MONTHLY REPORT =================
+    function setMonthlyMode(mode, selectEmpId = "") {
+      monthlyMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-mode") === mode);
+      });
+      const isEmp = mode === "employee";
+      el.monthlyEmpWrap.classList.toggle("hidden", !isEmp);
+      el.monthlySearchWrap.classList.toggle("hidden", isEmp);
+      el.monthlyWorkDaysWrap.classList.toggle("hidden", isEmp);
+      el.monthlyEmpBanner.classList.toggle("hidden", !isEmp);
+      el.monthlyDeptTableWrap.classList.toggle("hidden", isEmp);
+      el.monthlyEmpTableWrap.classList.toggle("hidden", !isEmp);
+      el.sigLeftTitle.textContent = isEmp ? "Employee Acknowledgement:" : "Prepared by (HR Officer):";
+
+      if (isEmp) {
+        populateMonthlyEmployeeSelect();
+        if (selectEmpId) {
+          el.monthlyEmpSelect.value = selectEmpId;
+        } else if (!el.monthlyEmpSelect.value && el.monthlyEmpSelect.options.length > 1) {
+          el.monthlyEmpSelect.selectedIndex = 1;
+        }
+      }
+      renderMonthlyReport();
+    }
+
+    async function loadMonthlyData(force = false) {
+      const ym = el.monthlyPicker.value;
+      if (!ym) return;
+      if (!force && loadedMonthKey === ym) {
+        renderMonthlyReport();
+        return;
+      }
+      const meta = getMonthMeta(ym);
+      el.monthlyWorkDays.value = meta.defaultWorkDays;
+      setPortalStatus(`Loading monthly attendance for ${meta.label}...`);
+      try {
+        const json = await fetchAdminReport(meta.from, meta.to);
+        if (!json.ok) {
+          setPortalStatus(json.error || "Failed to load monthly report", "err");
+          return;
+        }
+        serverToday = json.today || serverToday;
+        workStartTime = json.workStartTime || workStartTime;
+        employees = json.employees || employees;
+        stations = json.stations || stations;
+        monthlyLogs = json.logs || [];
+        loadedMonthKey = ym;
+        populateFilters();
+        renderMonthlyReport();
+        setPortalStatus("");
+      } catch (err) {
+        setPortalStatus("Network error: " + err.message, "err");
+      }
+    }
+
+    function groupMonthlyLogsByEmpAndDate() {
+      const map = new Map(); // empId -> Map(dateStr -> logs[])
+      for (const l of monthlyLogs) {
+        if (!map.has(l.employeeId)) map.set(l.employeeId, new Map());
+        const dMap = map.get(l.employeeId);
+        if (!dMap.has(l.date)) dMap.set(l.date, []);
+        dMap.get(l.date).push(l);
+      }
+      return map;
+    }
+
+    function summarizeDayPunches(punches) {
+      const sorted = punches.slice().sort((a, b) => a.time.localeCompare(b.time));
+      const inP = sorted.filter(p => p.action === "IN");
+      const outP = sorted.filter(p => p.action === "OUT");
+      const firstIn = inP.length > 0 ? inP[0].time : (sorted.length > 0 ? sorted[0].time : "");
+      const lastOut = outP.length > 0 ? outP[outP.length - 1].time : "";
+      let hoursNum = 0;
+      if (firstIn && lastOut) {
+        const s1 = parseTimeToSeconds(firstIn);
+        const s2 = parseTimeToSeconds(lastOut);
+        if (s1 !== null && s2 !== null && s2 >= s1) hoursNum = (s2 - s1) / 3600;
+      }
+      const isLate = firstIn && firstIn > workStartTime;
+      const stationSet = Array.from(new Set(sorted.map(p => `${p.stationName} (${p.source === "MOBILE_GPS" ? "Mobile" : "Kiosk"})`)));
+      return { firstIn, lastOut, hoursNum, isLate, stationsText: stationSet.join(", ") };
+    }
+
+    function renderMonthlyReport() {
+      const ym = el.monthlyPicker.value;
+      if (!ym) return;
+      const meta = getMonthMeta(ym);
+      const byEmpDate = groupMonthlyLogsByEmpAndDate();
+
+      if (monthlyMode === "dept") {
+        renderMonthlyDepartmentView(meta, byEmpDate);
+      } else {
+        renderMonthlyEmployeeView(meta, byEmpDate);
+      }
+    }
+
+    function renderMonthlyDepartmentView(meta, byEmpDate) {
+      const dept = el.monthlyDept.value;
+      const q = el.monthlySearch.value.trim().toLowerCase();
+      const workDays = Math.max(1, Number(el.monthlyWorkDays.value) || meta.defaultWorkDays);
+
+      const staffList = employees
+        .filter(e => String(e.status || "").toLowerCase() === "active")
+        .filter(e => !dept || e.department === dept)
+        .filter(e => !q || e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || (e.department || "").toLowerCase().includes(q))
+        .slice()
+        .sort((a, b) => (a.department || "").localeCompare(b.department || "") || a.name.localeCompare(b.name));
+
+      let sumPresent = 0, sumOnTime = 0, sumLate = 0, sumRate = 0;
+      const rows = [];
+
+      for (const emp of staffList) {
+        const dMap = byEmpDate.get(emp.id) || new Map();
+        let daysPresent = 0, daysOnTime = 0, daysLate = 0, totalHours = 0;
+
+        for (const [, punches] of dMap.entries()) {
+          const day = summarizeDayPunches(punches);
+          if (day.firstIn) {
+            daysPresent++;
+            if (day.isLate) daysLate++;
+            else daysOnTime++;
+            totalHours += day.hoursNum;
+          }
+        }
+
+        const daysAbsent = Math.max(0, workDays - daysPresent);
+        const rate = Math.min(100, Math.round((daysPresent / workDays) * 100));
+        sumPresent += daysPresent;
+        sumOnTime += daysOnTime;
+        sumLate += daysLate;
+        sumRate += rate;
+
+        rows.push({
+          id: emp.id,
+          name: emp.name,
+          department: emp.department || "-",
+          daysPresent,
+          daysOnTime,
+          daysLate,
+          daysAbsent,
+          totalHours: totalHours > 0 ? totalHours.toFixed(2) + " h" : "0.00 h",
+          rate
+        });
+      }
+
+      currentMonthlySummaryRows = rows;
+      const avgRate = rows.length > 0 ? Math.round(sumRate / rows.length) : 0;
+
+      el.mkpi1Label.textContent = "Staff Included";
+      el.mkpi1Val.textContent = rows.length;
+      el.mkpi1Sub.textContent = dept || "All Departments";
+      el.mkpi2Label.textContent = "Total Days Present";
+      el.mkpi2Val.textContent = sumPresent;
+      el.mkpi2Sub.textContent = `${sumOnTime} on time`;
+      el.mkpi3Label.textContent = "Total Late Days";
+      el.mkpi3Val.textContent = sumLate;
+      el.mkpi3Sub.textContent = `Work start: ${workStartTime}`;
+      el.mkpi4Label.textContent = "Avg Attendance Rate";
+      el.mkpi4Val.textContent = avgRate + "%";
+      el.mkpi4Sub.textContent = `Out of ${workDays} working days`;
+
+      el.monthlyPrintMeta.textContent = `Monthly Attendance Summary (${meta.label}) • Department: ${dept || "All Departments"} • Working Days: ${workDays} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
+      el.monthlyCountInfo.textContent = `Monthly Summary — ${meta.label} • ${dept || "All Departments"} (${rows.length} staff, ${workDays} working days)`;
+      el.monthlyHint.textContent = "Tip: Click any employee row to open & print their individual day-by-day monthly timesheet.";
+
+      if (rows.length === 0) {
+        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        return;
+      }
+
+      el.monthlyDeptTbody.innerHTML = rows.map(r => {
+        const rateCls = r.rate >= 90 ? "green" : (r.rate >= 75 ? "amber" : "red");
+        return `
+          <tr class="clickable" data-emp="${esc(r.id)}">
+            <td class="mono"><strong>${esc(r.id)}</strong></td>
+            <td>${esc(r.name)}</td>
+            <td>${esc(r.department)}</td>
+            <td class="mono"><strong>${r.daysPresent}</strong></td>
+            <td class="mono">${r.daysOnTime}</td>
+            <td class="mono">${r.daysLate}</td>
+            <td class="mono">${r.daysAbsent}</td>
+            <td class="mono">${esc(r.totalHours)}</td>
+            <td><span class="pill ${rateCls}">${r.rate}%</span></td>
+          </tr>
+        `;
+      }).join("");
+
+      el.monthlyDeptTbody.querySelectorAll("tr[data-emp]").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const empId = tr.getAttribute("data-emp");
+          setMonthlyMode("employee", empId);
+        });
+      });
+    }
+
+    function renderMonthlyEmployeeView(meta, byEmpDate) {
+      const empId = el.monthlyEmpSelect.value;
+      const emp = employees.find(e => e.id === empId);
+
+      if (!emp) {
+        el.empBannerName.textContent = "No Employee Selected";
+        el.empBannerDetails.textContent = "Choose an employee from the dropdown above to generate their monthly timesheet.";
+        el.monthlyEmpTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:22px;">Select an employee above.</td></tr>';
+        currentMonthlyEmpRows = [];
+        return;
+      }
+
+      const dMap = byEmpDate.get(emp.id) || new Map();
+      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysAbsent = 0, totalHours = 0;
+      const rows = [];
+
+      for (let d = 1; d <= meta.daysInMonth; d++) {
+        const dateStr = `${meta.year}-${pad2(meta.month)}-${pad2(d)}`;
+        const dow = new Date(meta.year, meta.month - 1, d).getDay();
+        const dayName = DAY_NAMES[dow];
+        const isWeekend = (dow === 0 || dow === 6);
+        const isFuture = serverToday && dateStr > serverToday;
+        const punches = dMap.get(dateStr) || [];
+
+        if (punches.length > 0) {
+          const day = summarizeDayPunches(punches);
+          daysPresent++;
+          totalHours += day.hoursNum;
+          let status = day.isLate ? "Late" : "On Time";
+          if (isWeekend) status = "Weekend Duty";
+          else if (day.isLate) daysLate++;
+          else daysOnTime++;
+
+          rows.push({
+            date: dateStr, dayName, isWeekend,
+            firstIn: day.firstIn || "—",
+            lastOut: day.lastOut || "—",
+            totalHours: day.hoursNum > 0 ? day.hoursNum.toFixed(2) + " h" : "—",
+            status,
+            stations: day.stationsText || "—"
+          });
+        } else {
+          let status = "Absent";
+          if (isWeekend) status = "Weekend";
+          else if (isFuture) status = "Upcoming";
+          else daysAbsent++;
+
+          rows.push({
+            date: dateStr, dayName, isWeekend,
+            firstIn: "—", lastOut: "—", totalHours: "—",
+            status, stations: "—"
+          });
+        }
+      }
+
+      currentMonthlyEmpRows = rows;
+
+      el.empBannerName.textContent = `${emp.name} (${emp.id})`;
+      el.empBannerDetails.textContent = `Department: ${emp.department || "General"} • Month: ${meta.label} • Work Start: ${workStartTime}`;
+
+      el.mkpi1Label.textContent = "Days Present";
+      el.mkpi1Val.textContent = daysPresent;
+      el.mkpi1Sub.textContent = `${daysOnTime} on time`;
+      el.mkpi2Label.textContent = "Total Hours";
+      el.mkpi2Val.textContent = totalHours.toFixed(1) + "h";
+      el.mkpi2Sub.textContent = "Clock-in to clock-out";
+      el.mkpi3Label.textContent = "Late Days";
+      el.mkpi3Val.textContent = daysLate;
+      el.mkpi3Sub.textContent = `After ${workStartTime}`;
+      el.mkpi4Label.textContent = "Absent Weekdays";
+      el.mkpi4Val.textContent = daysAbsent;
+      el.mkpi4Sub.textContent = "Mon–Fri with no clock-in";
+
+      el.monthlyPrintMeta.textContent = `Individual Monthly Attendance Timesheet (${meta.label}) • Employee: ${emp.name} (${emp.id}) • Dept: ${emp.department || "-"} • Generated: ${new Date().toLocaleString()}`;
+      el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
+      el.monthlyHint.textContent = "Use Print / Save PDF for official filing and signatures.";
+
+      el.monthlyEmpTbody.innerHTML = rows.map(r => {
+        let cls = "gray";
+        if (r.status === "On Time") cls = "green";
+        else if (r.status === "Late") cls = "amber";
+        else if (r.status === "Absent") cls = "red";
+        else if (r.status === "Weekend Duty") cls = "blue";
+        return `
+          <tr class="${r.isWeekend ? "weekend-row" : ""}">
+            <td class="mono"><strong>${esc(r.date)}</strong></td>
+            <td>${esc(r.dayName)}</td>
+            <td class="mono">${esc(r.firstIn)}</td>
+            <td class="mono">${esc(r.lastOut)}</td>
+            <td class="mono">${esc(r.totalHours)}</td>
+            <td><span class="pill ${cls}">${esc(r.status)}</span></td>
+            <td style="font-size:0.8rem;color:#94a3b8;">${esc(r.stations)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ================= TAB 3: ATTENDANCE LOGS =================
     function renderLogsTable() {
       const stationId = el.logStation.value;
       const source = el.logSource.value;
@@ -692,11 +1250,12 @@
           return true;
         })
         .slice()
-        .reverse(); // Most recent first
+        .reverse();
 
       currentFilteredLogs = filtered;
       el.logsCountInfo.textContent = `Showing ${filtered.length} punch record${filtered.length === 1 ? "" : "s"}`;
       el.logsRangeInfo.textContent = `Date Range: ${el.logFrom.value} to ${el.logTo.value}`;
+      el.logsPrintMeta.textContent = `Attendance Punch Logs (${el.logFrom.value} to ${el.logTo.value}) • Records: ${filtered.length} • Generated: ${new Date().toLocaleString()}`;
 
       if (filtered.length === 0) {
         el.logsTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No attendance punches found for the selected filters.</td></tr>';
@@ -718,6 +1277,7 @@
       `).join("");
     }
 
+    // ================= TAB 4: STAFF & ENROLLMENT =================
     function renderStaffTable() {
       const enrollF = el.staffEnrollFilter.value;
       const dept = el.staffDeptFilter.value;
@@ -763,32 +1323,21 @@
     }
 
     function downloadCSV(filename, headers, rows) {
-      const csvCell = (val) => {
-        const s = String(val == null ? "" : val).replace(/"/g, '""');
-        return `"${s}"`;
-      };
-      const lines = [headers.map(csvCell).join(",")].concat(
-        rows.map(r => r.map(csvCell).join(","))
-      );
+      const csvCell = (val) => `"${String(val == null ? "" : val).replace(/"/g, '""')}"`;
+      const lines = [headers.map(csvCell).join(",")].concat(rows.map(r => r.map(csvCell).join(",")));
       const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(url);
     }
 
     async function loadDailyData(dateStr) {
       setPortalStatus("Loading daily attendance report...");
       try {
         const json = await fetchAdminReport(dateStr, dateStr);
-        if (!json.ok) {
-          setPortalStatus(json.error || "Failed to load report", "err");
-          return false;
-        }
+        if (!json.ok) { setPortalStatus(json.error || "Failed to load report", "err"); return false; }
         serverToday = json.today || serverToday;
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
@@ -796,6 +1345,7 @@
         dailyLogs = json.logs || [];
 
         if (!el.dailyDate.value) el.dailyDate.value = json.from || serverToday;
+        if (!el.monthlyPicker.value && serverToday) el.monthlyPicker.value = serverToday.slice(0, 7);
         if (!el.logFrom.value) {
           el.logFrom.value = json.from || serverToday;
           el.logTo.value = json.to || serverToday;
@@ -840,10 +1390,7 @@
     }
 
     async function attemptSignIn(secret, silent = false) {
-      if (!secret) {
-        if (!silent) setLoginStatus("Please enter the Admin Secret.", "err");
-        return;
-      }
+      if (!secret) { if (!silent) setLoginStatus("Please enter the Admin Secret.", "err"); return; }
       el.loginBtn.disabled = true;
       if (!silent) setLoginStatus("Verifying Admin Secret...");
       try {
@@ -865,6 +1412,7 @@
         rangeLogs = dailyLogs.slice();
 
         el.dailyDate.value = serverToday;
+        el.monthlyPicker.value = serverToday.slice(0, 7);
         el.logFrom.value = serverToday;
         el.logTo.value = serverToday;
 
@@ -878,7 +1426,7 @@
         setPortalStatus("");
       } catch (err) {
         adminKey = "";
-        setLoginStatus("Connection error: " + err.message + " (Make sure Code.gs is updated & deployed as a new version)", "err");
+        setLoginStatus("Connection error: " + err.message, "err");
         el.loginBtn.disabled = false;
       }
     }
@@ -891,16 +1439,53 @@
         document.querySelectorAll(".tab-panel").forEach(p => {
           p.classList.toggle("hidden", p.id !== "tab-" + activeTab);
         });
+        if (activeTab === "monthly") loadMonthlyData(false);
       });
     });
 
-    el.loginBtn.addEventListener("click", () => attemptSignIn(el.adminSecret.value.trim()));
-    el.adminSecret.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") attemptSignIn(el.adminSecret.value.trim());
+    // Monthly mode switcher
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => setMonthlyMode(btn.getAttribute("data-mode")));
     });
+
+    el.backToDeptBtn.addEventListener("click", () => setMonthlyMode("dept"));
+    el.monthlyPicker.addEventListener("change", () => loadMonthlyData(true));
+    el.monthlyDept.addEventListener("change", () => {
+      if (monthlyMode === "employee") populateMonthlyEmployeeSelect();
+      renderMonthlyReport();
+    });
+    el.monthlyEmpSelect.addEventListener("change", renderMonthlyReport);
+    el.monthlySearch.addEventListener("input", renderMonthlyReport);
+    el.monthlyWorkDays.addEventListener("input", renderMonthlyReport);
+
+    el.printMonthlyBtn.addEventListener("click", () => window.print());
+    el.exportMonthlyBtn.addEventListener("click", () => {
+      const ym = el.monthlyPicker.value || "month";
+      if (monthlyMode === "dept") {
+        const deptSlug = (el.monthlyDept.value || "All_Departments").replace(/[^a-zA-Z0-9_-]+/g, "_");
+        downloadCSV(
+          `KVKU_Monthly_Summary_${ym}_${deptSlug}.csv`,
+          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "Absent", "Total_Hours", "Attendance_Pct"],
+          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysAbsent, r.totalHours, r.rate + "%"])
+        );
+      } else {
+        const empId = el.monthlyEmpSelect.value || "employee";
+        const emp = employees.find(e => e.id === empId);
+        const empSlug = ((emp ? emp.name : empId)).replace(/[^a-zA-Z0-9_-]+/g, "_");
+        downloadCSV(
+          `KVKU_Monthly_Timesheet_${ym}_${empId}_${empSlug}.csv`,
+          ["Date", "Day", "Employee_ID", "Full_Name", "Department", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Station_Source"],
+          currentMonthlyEmpRows.map(r => [r.date, r.dayName, emp ? emp.id : empId, emp ? emp.name : "", emp ? emp.department : "", r.firstIn, r.lastOut, r.totalHours, r.status, r.stations])
+        );
+      }
+    });
+
+    el.loginBtn.addEventListener("click", () => attemptSignIn(el.adminSecret.value.trim()));
+    el.adminSecret.addEventListener("keydown", (e) => { if (e.key === "Enter") attemptSignIn(el.adminSecret.value.trim()); });
 
     el.logoutBtn.addEventListener("click", () => {
       adminKey = "";
+      loadedMonthKey = "";
       sessionStorage.removeItem("kvku_admin_secret");
       el.adminSecret.value = "";
       el.loginBtn.disabled = false;
@@ -911,6 +1496,7 @@
 
     el.refreshBtn.addEventListener("click", () => {
       if (activeTab === "logs") loadRangeData();
+      else if (activeTab === "monthly") loadMonthlyData(true);
       else loadDailyData(el.dailyDate.value);
     });
 
@@ -929,11 +1515,10 @@
     el.staffSearch.addEventListener("input", renderStaffTable);
 
     el.closeModalBtn.addEventListener("click", () => el.detailModal.classList.remove("open"));
-    el.detailModal.addEventListener("click", (e) => {
-      if (e.target === el.detailModal) el.detailModal.classList.remove("open");
-    });
+    el.detailModal.addEventListener("click", (e) => { if (e.target === el.detailModal) el.detailModal.classList.remove("open"); });
 
     el.printDailyBtn.addEventListener("click", () => window.print());
+    el.printLogsBtn.addEventListener("click", () => window.print());
 
     el.exportDailyBtn.addEventListener("click", () => {
       const dept = el.dailyDept.value;
@@ -961,7 +1546,6 @@
       );
     });
 
-    // Auto-resume active admin session if returning from enroll.html
     if (adminKey) {
       el.adminSecret.value = adminKey;
       attemptSignIn(adminKey, true);
