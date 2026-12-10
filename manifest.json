@@ -3,7 +3,7 @@
   "short_name": "KVKU Attend",
   "description": "Face-verified GPS attendance check-in for KVKU staff",
   "start_url": "./mobile.html",
-  "display": "standalone",
+  "display": "minimal-ui",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "orientation": "portrait",
