@@ -33,6 +33,7 @@
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: #0f172a; color: var(--text); font-size: 0.92rem;
     }
+    input[readonly] { opacity: 0.7; cursor: not-allowed; }
     input[type="date"], input[type="month"] { color-scheme: dark; }
     button, a.btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -43,8 +44,12 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.secondary, a.btn.secondary { background: #334155; color: var(--text); }
     button.secondary:hover, a.btn.secondary:hover { background: #475569; }
-    button.green { background: var(--green); }
+    button.green, a.btn.green { background: var(--green); color: #fff; }
+    button.green:hover, a.btn.green:hover { background: #15803d; }
     button.danger { background: rgba(220,38,38,0.2); border: 1px solid #991b1b; color: #fca5a5; }
+    button.danger:hover { background: rgba(220,38,38,0.34); }
+    button.danger-solid { background: var(--red); color: #fff; }
+    button.danger-solid:hover { background: #b91c1c; }
     button.small, a.btn.small { padding: 6px 11px; font-size: 0.78rem; }
     .status {
       padding: 11px 13px; border-radius: 8px; background: #0f172a;
@@ -129,6 +134,7 @@
     tbody tr.clickable { cursor: pointer; }
     tbody tr.weekend-row { background: rgba(15,23,42,0.45); color: var(--muted); }
     .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; }
 
     /* Pills */
     .pill {
@@ -147,7 +153,7 @@
       flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.82rem; color: var(--muted);
     }
 
-    /* Employee Detail Modal */
+    /* Modals */
     .modal-bg {
       position: fixed; inset: 0; background: rgba(2,6,23,0.82);
       display: none; align-items: center; justify-content: center; z-index: 60; padding: 18px;
@@ -155,10 +161,36 @@
     .modal-bg.open { display: flex; }
     .modal {
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-      padding: 20px; max-width: 640px; width: 100%; max-height: 85vh; overflow-y: auto;
+      padding: 20px; max-width: 640px; width: 100%; max-height: 90vh; overflow-y: auto;
       display: flex; flex-direction: column; gap: 14px;
     }
+    .modal.narrow { max-width: 490px; }
     .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 540px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-full { grid-column: 1 / -1; }
+    .input-row { display: flex; gap: 8px; align-items: center; }
+    .input-row input { flex: 1; }
+    .help-text { font-size: 0.76rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+    .face-box {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 13px 14px; display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px;
+    }
+    .face-box-info { display: flex; flex-direction: column; gap: 4px; }
+    .face-box-info strong { font-size: 0.86rem; }
+    .modal-footer {
+      display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+      padding-top: 6px; border-top: 1px solid var(--border);
+    }
+    .warn-box {
+      background: rgba(220,38,38,0.12); border: 1px solid rgba(239,68,68,0.4);
+      border-radius: 10px; padding: 12px 14px; font-size: 0.86rem; color: #fecaca; line-height: 1.45;
+    }
+    .tip-box {
+      background: #0f172a; border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 13px; font-size: 0.82rem; color: var(--muted); line-height: 1.45;
+    }
 
     /* Print-only formal header & signature footer */
     .print-only { display: none; }
@@ -203,12 +235,12 @@
 
     <div class="title-bar">
       <h1>HR / Admin Attendance Portal</h1>
-      <p>Kolej Vokasional Kuching — Attendance Review, Monthly Reports &amp; Staff Face Enrollment</p>
+      <p>Kolej Vokasional Kuching — Attendance Review, Monthly Reports &amp; Staff Management</p>
     </div>
 
     <!-- Step 1: Admin Sign-In -->
     <section class="card login-card" id="loginCard">
-      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports, print monthly records, and manage face enrollment without accessing the database backend.</p>
+      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports, print monthly records, and manage staff without accessing the database backend.</p>
       <div>
         <label for="adminSecret">Admin Secret</label>
         <input id="adminSecret" type="password" placeholder="Enter Admin Secret" autocomplete="current-password" />
@@ -388,7 +420,6 @@
             </div>
           </div>
 
-          <!-- Individual Employee Info Banner (shown only in Employee mode) -->
           <div class="emp-banner hidden" id="monthlyEmpBanner">
             <div>
               <h3 id="empBannerName">—</h3>
@@ -404,7 +435,6 @@
             <span class="no-print" id="monthlyHint">Tip: Click any employee row to open their day-by-day monthly timesheet.</span>
           </div>
 
-          <!-- View A: Monthly Summary By Department -->
           <div class="table-wrap" id="monthlyDeptTableWrap">
             <table>
               <thead>
@@ -426,7 +456,6 @@
             </table>
           </div>
 
-          <!-- View B: Monthly Day-by-Day Timesheet By Employee Name -->
           <div class="table-wrap hidden" id="monthlyEmpTableWrap">
             <table>
               <thead>
@@ -531,7 +560,7 @@
         </div>
       </section>
 
-      <!-- TAB 4: STAFF & FACE ENROLLMENT -->
+      <!-- TAB 4: STAFF & FACE ENROLLMENT (FULL CRUD) -->
       <section id="tab-staff" class="tab-panel hidden">
         <div class="card">
           <div class="toolbar no-print">
@@ -552,12 +581,13 @@
               <input id="staffSearch" type="text" placeholder="Search by ID, name, or department..." />
             </div>
             <div class="f-btns">
-              <a class="btn green" href="enroll.html">Open Face Enrollment Tool →</a>
+              <button class="green" id="openAddStaffBtn" type="button">+ Add New Staff</button>
             </div>
           </div>
 
           <div class="meta-line">
             <span id="staffSummaryInfo">0 staff loaded</span>
+            <span class="no-print">Click <strong>Edit</strong> to update info, change department, set Inactive, or enroll/re-enroll face.</span>
           </div>
 
           <div class="table-wrap">
@@ -569,7 +599,7 @@
                   <th>Department</th>
                   <th>Account</th>
                   <th>Face Status</th>
-                  <th class="no-print">Action</th>
+                  <th class="no-print">Actions</th>
                 </tr>
               </thead>
               <tbody id="staffTbody">
@@ -582,7 +612,10 @@
     </div>
   </div>
 
-  <!-- Employee Daily Punch Detail Modal -->
+  <!-- Shared Department Autocomplete Datalist -->
+  <datalist id="deptOptionsList"></datalist>
+
+  <!-- Modal 1: Employee Daily Punch Detail -->
   <div class="modal-bg" id="detailModal">
     <div class="modal">
       <div class="modal-head">
@@ -610,13 +643,142 @@
     </div>
   </div>
 
+  <!-- Modal 2: Add New Staff -->
+  <div class="modal-bg" id="addStaffModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;">Add New Staff</h2>
+        <button class="secondary small" id="closeAddStaffBtn" type="button">Close</button>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label for="addEmpId">Employee ID *</label>
+          <input id="addEmpId" type="text" placeholder="Enter ID" autocomplete="off" />
+        </div>
+        <div>
+          <label for="addStatus">Account Status</label>
+          <select id="addStatus">
+            <option value="Active" selected>Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label for="addFullName">Full Name *</label>
+          <input id="addFullName" type="text" placeholder="Enter employee full name" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="addDept">Department</label>
+          <input id="addDept" type="text" list="deptOptionsList" placeholder="Select existing or type new department" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="addPin">Personal Mobile PIN * (min 4 digits)</label>
+          <div class="input-row">
+            <input id="addPin" type="text" inputmode="numeric" placeholder="e.g. 4821" autocomplete="off" />
+            <button class="secondary small" id="genAddPinBtn" type="button">Generate</button>
+          </div>
+          <div class="help-text">Used by the employee to sign into the Mobile Clock-In App. Leading zeros are preserved.</div>
+        </div>
+      </div>
+
+      <div class="status hidden" id="addStaffStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelAddStaffBtn" type="button">Cancel</button>
+        <button id="saveAddStaffBtn" type="button">Save Staff</button>
+        <button class="green" id="saveAndEnrollBtn" type="button">Save &amp; Enroll Face →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Edit Staff Info (includes Enroll / Re-Enroll Face) -->
+  <div class="modal-bg" id="editStaffModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;">Edit Staff Info</h2>
+        <button class="secondary small" id="closeEditStaffBtn" type="button">Close</button>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label for="editEmpId">Employee ID (Locked)</label>
+          <input id="editEmpId" type="text" readonly />
+        </div>
+        <div>
+          <label for="editStatus">Account Status</label>
+          <select id="editStatus">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive (Retired / Left)</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label for="editFullName">Full Name *</label>
+          <input id="editFullName" type="text" placeholder="Enter employee full name" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="editDept">Department</label>
+          <input id="editDept" type="text" list="deptOptionsList" placeholder="Select existing or type new department" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="editPin">Reset Personal PIN (Optional)</label>
+          <div class="input-row">
+            <input id="editPin" type="text" inputmode="numeric" placeholder="Leave blank to keep current PIN" autocomplete="off" />
+            <button class="secondary small" id="genEditPinBtn" type="button">Generate</button>
+          </div>
+          <div class="help-text">Only fill this in if the staff member forgot their PIN or requested a reset.</div>
+        </div>
+      </div>
+
+      <div class="face-box">
+        <div class="face-box-info">
+          <strong>Face Recognition Enrollment</strong>
+          <div id="editFaceBadge"></div>
+        </div>
+        <a class="btn green small" id="editEnrollLink" href="enroll.html">Enroll Face →</a>
+      </div>
+
+      <div class="status hidden" id="editStaffStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelEditStaffBtn" type="button">Cancel</button>
+        <button id="saveEditStaffBtn" type="button">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Confirm Delete Staff -->
+  <div class="modal-bg" id="deleteStaffModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;color:#fca5a5;">Delete Staff Member</h2>
+        <button class="secondary small" id="closeDeleteStaffBtn" type="button">Close</button>
+      </div>
+
+      <div class="warn-box">
+        Are you sure you want to permanently remove <strong id="delEmpName">—</strong> (<span class="mono" id="delEmpId">—</span>) from the staff directory?
+        Their enrolled face data and PIN will be deleted immediately.
+      </div>
+
+      <div class="tip-box">
+        <strong>Note for retired or transferred staff:</strong> Past attendance records in your logs are kept safe. If you prefer to keep this person listed in HR archives without letting them clock in, click <strong>Cancel</strong> and change their Account Status to <strong>Inactive</strong> inside <strong>Edit</strong> instead.
+      </div>
+
+      <div class="status hidden" id="deleteStaffStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelDeleteStaffBtn" type="button">Cancel</button>
+        <button class="danger-solid" id="confirmDeleteStaffBtn" type="button">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
 
     let adminKey = sessionStorage.getItem("kvku_admin_secret") || "";
     let activeTab = "daily";
-    let monthlyMode = "dept"; // "dept" | "employee"
+    let monthlyMode = "dept";
     let workStartTime = "08:00:00";
     let employees = [];
     let stations = [];
@@ -629,6 +791,7 @@
     let currentMonthlySummaryRows = [];
     let currentMonthlyEmpRows = [];
     let serverToday = "";
+    let pendingDeleteEmp = null;
 
     const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -643,6 +806,7 @@
       refreshBtn: document.getElementById("refreshBtn"),
       logoutBtn: document.getElementById("logoutBtn"),
       printMeta: document.getElementById("printMeta"),
+      deptOptionsList: document.getElementById("deptOptionsList"),
 
       kpiActive: document.getElementById("kpiActive"),
       kpiWorkStart: document.getElementById("kpiWorkStart"),
@@ -713,12 +877,48 @@
       staffSearch: document.getElementById("staffSearch"),
       staffSummaryInfo: document.getElementById("staffSummaryInfo"),
       staffTbody: document.getElementById("staffTbody"),
+      openAddStaffBtn: document.getElementById("openAddStaffBtn"),
 
       detailModal: document.getElementById("detailModal"),
       modalTitle: document.getElementById("modalTitle"),
       modalSub: document.getElementById("modalSub"),
       modalTbody: document.getElementById("modalTbody"),
-      closeModalBtn: document.getElementById("closeModalBtn")
+      closeModalBtn: document.getElementById("closeModalBtn"),
+
+      addStaffModal: document.getElementById("addStaffModal"),
+      closeAddStaffBtn: document.getElementById("closeAddStaffBtn"),
+      cancelAddStaffBtn: document.getElementById("cancelAddStaffBtn"),
+      addEmpId: document.getElementById("addEmpId"),
+      addStatus: document.getElementById("addStatus"),
+      addFullName: document.getElementById("addFullName"),
+      addDept: document.getElementById("addDept"),
+      addPin: document.getElementById("addPin"),
+      genAddPinBtn: document.getElementById("genAddPinBtn"),
+      addStaffStatus: document.getElementById("addStaffStatus"),
+      saveAddStaffBtn: document.getElementById("saveAddStaffBtn"),
+      saveAndEnrollBtn: document.getElementById("saveAndEnrollBtn"),
+
+      editStaffModal: document.getElementById("editStaffModal"),
+      closeEditStaffBtn: document.getElementById("closeEditStaffBtn"),
+      cancelEditStaffBtn: document.getElementById("cancelEditStaffBtn"),
+      editEmpId: document.getElementById("editEmpId"),
+      editStatus: document.getElementById("editStatus"),
+      editFullName: document.getElementById("editFullName"),
+      editDept: document.getElementById("editDept"),
+      editPin: document.getElementById("editPin"),
+      genEditPinBtn: document.getElementById("genEditPinBtn"),
+      editFaceBadge: document.getElementById("editFaceBadge"),
+      editEnrollLink: document.getElementById("editEnrollLink"),
+      editStaffStatus: document.getElementById("editStaffStatus"),
+      saveEditStaffBtn: document.getElementById("saveEditStaffBtn"),
+
+      deleteStaffModal: document.getElementById("deleteStaffModal"),
+      closeDeleteStaffBtn: document.getElementById("closeDeleteStaffBtn"),
+      cancelDeleteStaffBtn: document.getElementById("cancelDeleteStaffBtn"),
+      delEmpName: document.getElementById("delEmpName"),
+      delEmpId: document.getElementById("delEmpId"),
+      deleteStaffStatus: document.getElementById("deleteStaffStatus"),
+      confirmDeleteStaffBtn: document.getElementById("confirmDeleteStaffBtn")
     };
 
     function esc(str) {
@@ -731,10 +931,17 @@
 
     function pad2(n) { return String(n).padStart(2, "0"); }
 
-    function setLoginStatus(msg, cls = "") {
-      el.loginStatus.textContent = msg;
-      el.loginStatus.className = "status" + (cls ? " " + cls : "");
+    function generateRandomPin() {
+      return String(Math.floor(Math.random() * 10000)).padStart(4, "0");
     }
+
+    function setBoxStatus(box, msg, cls = "") {
+      if (!msg) { box.className = "status hidden"; return; }
+      box.textContent = msg;
+      box.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function setLoginStatus(msg, cls = "") { setBoxStatus(el.loginStatus, msg, cls); }
 
     function setPortalStatus(msg, cls = "") {
       if (!msg) { el.portalStatus.className = "status hidden no-print"; return; }
@@ -750,15 +957,24 @@
       return await res.json();
     }
 
+    async function postAdminAction(payload) {
+      const res = await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        redirect: "follow",
+        body: JSON.stringify({ ...payload, adminKey })
+      });
+      return await res.json();
+    }
+
     function getMonthMeta(ym) {
       const [yStr, mStr] = String(ym || "").split("-");
       const year = Number(yStr);
-      const month = Number(mStr); // 1..12
+      const month = Number(mStr);
       const daysInMonth = new Date(year, month, 0).getDate();
       const from = `${year}-${pad2(month)}-01`;
       const to = `${year}-${pad2(month)}-${pad2(daysInMonth)}`;
       const label = `${MONTH_NAMES[month - 1]} ${year}`;
-      // Auto-count Mon-Fri working days elapsed (up to today if current month, full month if past)
       let elapsedWorkDays = 0;
       let totalWorkDays = 0;
       for (let d = 1; d <= daysInMonth; d++) {
@@ -783,6 +999,8 @@
       buildDeptOptions(el.dailyDept);
       buildDeptOptions(el.monthlyDept);
       buildDeptOptions(el.staffDeptFilter);
+
+      el.deptOptionsList.innerHTML = depts.map(d => `<option value="${esc(d)}"></option>`).join("");
 
       const prevSt = el.logStation.value;
       el.logStation.innerHTML = '<option value="">All Stations</option>' +
@@ -809,6 +1027,13 @@
       } else if (list.length > 0 && monthlyMode === "employee") {
         el.monthlyEmpSelect.value = list[0].id;
       }
+    }
+
+    function refreshAllViewsAfterStaffChange() {
+      populateFilters();
+      computeDailyRows();
+      if (loadedMonthKey) renderMonthlyReport();
+      renderStaffTable();
     }
 
     function parseTimeToSeconds(hms) {
@@ -995,7 +1220,7 @@
     }
 
     function groupMonthlyLogsByEmpAndDate() {
-      const map = new Map(); // empId -> Map(dateStr -> logs[])
+      const map = new Map();
       for (const l of monthlyLogs) {
         if (!map.has(l.employeeId)) map.set(l.employeeId, new Map());
         const dMap = map.get(l.employeeId);
@@ -1027,12 +1252,8 @@
       if (!ym) return;
       const meta = getMonthMeta(ym);
       const byEmpDate = groupMonthlyLogsByEmpAndDate();
-
-      if (monthlyMode === "dept") {
-        renderMonthlyDepartmentView(meta, byEmpDate);
-      } else {
-        renderMonthlyEmployeeView(meta, byEmpDate);
-      }
+      if (monthlyMode === "dept") renderMonthlyDepartmentView(meta, byEmpDate);
+      else renderMonthlyEmployeeView(meta, byEmpDate);
     }
 
     function renderMonthlyDepartmentView(meta, byEmpDate) {
@@ -1072,13 +1293,8 @@
         sumRate += rate;
 
         rows.push({
-          id: emp.id,
-          name: emp.name,
-          department: emp.department || "-",
-          daysPresent,
-          daysOnTime,
-          daysLate,
-          daysAbsent,
+          id: emp.id, name: emp.name, department: emp.department || "-",
+          daysPresent, daysOnTime, daysLate, daysAbsent,
           totalHours: totalHours > 0 ? totalHours.toFixed(2) + " h" : "0.00 h",
           rate
         });
@@ -1127,10 +1343,7 @@
       }).join("");
 
       el.monthlyDeptTbody.querySelectorAll("tr[data-emp]").forEach(tr => {
-        tr.addEventListener("click", () => {
-          const empId = tr.getAttribute("data-emp");
-          setMonthlyMode("employee", empId);
-        });
+        tr.addEventListener("click", () => setMonthlyMode("employee", tr.getAttribute("data-emp")));
       });
     }
 
@@ -1277,7 +1490,7 @@
       `).join("");
     }
 
-    // ================= TAB 4: STAFF & ENROLLMENT =================
+    // ================= TAB 4: STAFF & ENROLLMENT (CRUD) =================
     function renderStaffTable() {
       const enrollF = el.staffEnrollFilter.value;
       const dept = el.staffDeptFilter.value;
@@ -1313,13 +1526,188 @@
               </span>
             </td>
             <td class="no-print">
-              <a class="btn small secondary" href="enroll.html?emp=${encodeURIComponent(e.id)}">
-                ${e.enrolledCount > 0 ? "Re-Enroll" : "Enroll Face"}
-              </a>
+              <div class="row-actions">
+                <button class="secondary small btn-edit-emp" data-id="${esc(e.id)}" type="button">Edit</button>
+                <button class="danger small btn-del-emp" data-id="${esc(e.id)}" type="button">Delete</button>
+              </div>
             </td>
           </tr>
         `;
       }).join("");
+
+      el.staffTbody.querySelectorAll(".btn-edit-emp").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const emp = employees.find(x => x.id === btn.getAttribute("data-id"));
+          if (emp) openEditStaffModal(emp);
+        });
+      });
+
+      el.staffTbody.querySelectorAll(".btn-del-emp").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const emp = employees.find(x => x.id === btn.getAttribute("data-id"));
+          if (emp) openDeleteStaffModal(emp);
+        });
+      });
+    }
+
+    // --- Add Staff Modal Logic ---
+    function openAddStaffModal() {
+      el.addEmpId.value = "";
+      el.addFullName.value = "";
+      el.addDept.value = "";
+      el.addStatus.value = "Active";
+      el.addPin.value = generateRandomPin();
+      setBoxStatus(el.addStaffStatus, "");
+      el.saveAddStaffBtn.disabled = false;
+      el.saveAndEnrollBtn.disabled = false;
+      el.addStaffModal.classList.add("open");
+      el.addEmpId.focus();
+    }
+
+    function closeAddStaffModal() { el.addStaffModal.classList.remove("open"); }
+
+    async function submitAddStaff(redirectToEnroll) {
+      const employeeId = el.addEmpId.value.trim();
+      const fullName = el.addFullName.value.trim();
+      const department = el.addDept.value.trim();
+      const status = el.addStatus.value;
+      const pin = el.addPin.value.trim();
+
+      if (!employeeId) { setBoxStatus(el.addStaffStatus, "Employee ID is required.", "err"); return; }
+      if (!fullName) { setBoxStatus(el.addStaffStatus, "Full Name is required.", "err"); return; }
+      if (!pin || pin.length < 4) { setBoxStatus(el.addStaffStatus, "Personal PIN must be at least 4 characters.", "err"); return; }
+
+      el.saveAddStaffBtn.disabled = true;
+      el.saveAndEnrollBtn.disabled = true;
+      setBoxStatus(el.addStaffStatus, "Saving new staff member...");
+
+      try {
+        const json = await postAdminAction({
+          type: "admin_add_staff",
+          employeeId, fullName, department, status, pin
+        });
+        if (!json.ok) {
+          setBoxStatus(el.addStaffStatus, json.error || "Failed to add staff", "err");
+          el.saveAddStaffBtn.disabled = false;
+          el.saveAndEnrollBtn.disabled = false;
+          return;
+        }
+        if (json.employee) employees.push(json.employee);
+        refreshAllViewsAfterStaffChange();
+        closeAddStaffModal();
+
+        if (redirectToEnroll) {
+          window.location.href = "enroll.html?emp=" + encodeURIComponent(employeeId);
+          return;
+        }
+        setPortalStatus(`${json.message} — PIN: ${pin} (Click Sync Now on kiosk PCs to sync immediately)`, "ok");
+      } catch (err) {
+        setBoxStatus(el.addStaffStatus, "Network error: " + err.message, "err");
+        el.saveAddStaffBtn.disabled = false;
+        el.saveAndEnrollBtn.disabled = false;
+      }
+    }
+
+    // --- Edit Staff Modal Logic ---
+    function openEditStaffModal(emp) {
+      el.editEmpId.value = emp.id;
+      el.editFullName.value = emp.name;
+      el.editDept.value = emp.department || "";
+      el.editStatus.value = String(emp.status || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
+      el.editPin.value = "";
+      setBoxStatus(el.editStaffStatus, "");
+      el.saveEditStaffBtn.disabled = false;
+
+      if (emp.enrolledCount > 0) {
+        el.editFaceBadge.innerHTML = `<span class="pill green">Enrolled (${emp.enrolledCount} samples)</span>`;
+        el.editEnrollLink.textContent = "Re-Enroll Face →";
+        el.editEnrollLink.className = "btn secondary small";
+      } else {
+        el.editFaceBadge.innerHTML = '<span class="pill amber">Not Enrolled Yet</span>';
+        el.editEnrollLink.textContent = "Enroll Face →";
+        el.editEnrollLink.className = "btn green small";
+      }
+      el.editEnrollLink.href = "enroll.html?emp=" + encodeURIComponent(emp.id);
+
+      el.editStaffModal.classList.add("open");
+      el.editFullName.focus();
+    }
+
+    function closeEditStaffModal() { el.editStaffModal.classList.remove("open"); }
+
+    async function submitEditStaff() {
+      const employeeId = el.editEmpId.value.trim();
+      const fullName = el.editFullName.value.trim();
+      const department = el.editDept.value.trim();
+      const status = el.editStatus.value;
+      const pin = el.editPin.value.trim();
+
+      if (!fullName) { setBoxStatus(el.editStaffStatus, "Full Name cannot be empty.", "err"); return; }
+      if (pin && pin.length < 4) { setBoxStatus(el.editStaffStatus, "New PIN must be at least 4 characters (or leave blank).", "err"); return; }
+
+      el.saveEditStaffBtn.disabled = true;
+      setBoxStatus(el.editStaffStatus, "Saving changes...");
+
+      try {
+        const json = await postAdminAction({
+          type: "admin_edit_staff",
+          employeeId, fullName, department, status, pin
+        });
+        if (!json.ok) {
+          setBoxStatus(el.editStaffStatus, json.error || "Failed to update staff", "err");
+          el.saveEditStaffBtn.disabled = false;
+          return;
+        }
+        const idx = employees.findIndex(x => x.id === employeeId);
+        if (idx >= 0 && json.employee) employees[idx] = json.employee;
+        refreshAllViewsAfterStaffChange();
+        closeEditStaffModal();
+        setPortalStatus(json.message + (pin ? ` (PIN updated to ${pin})` : ""), "ok");
+      } catch (err) {
+        setBoxStatus(el.editStaffStatus, "Network error: " + err.message, "err");
+        el.saveEditStaffBtn.disabled = false;
+      }
+    }
+
+    // --- Delete Staff Modal Logic ---
+    function openDeleteStaffModal(emp) {
+      pendingDeleteEmp = emp;
+      el.delEmpName.textContent = emp.name;
+      el.delEmpId.textContent = emp.id;
+      setBoxStatus(el.deleteStaffStatus, "");
+      el.confirmDeleteStaffBtn.disabled = false;
+      el.deleteStaffModal.classList.add("open");
+    }
+
+    function closeDeleteStaffModal() {
+      pendingDeleteEmp = null;
+      el.deleteStaffModal.classList.remove("open");
+    }
+
+    async function submitDeleteStaff() {
+      if (!pendingDeleteEmp) return;
+      const target = pendingDeleteEmp;
+      el.confirmDeleteStaffBtn.disabled = true;
+      setBoxStatus(el.deleteStaffStatus, "Deleting staff member...");
+
+      try {
+        const json = await postAdminAction({
+          type: "admin_delete_staff",
+          employeeId: target.id
+        });
+        if (!json.ok) {
+          setBoxStatus(el.deleteStaffStatus, json.error || "Failed to delete staff", "err");
+          el.confirmDeleteStaffBtn.disabled = false;
+          return;
+        }
+        employees = employees.filter(x => x.id !== target.id);
+        refreshAllViewsAfterStaffChange();
+        closeDeleteStaffModal();
+        setPortalStatus(json.message + " — Historical attendance logs remain preserved.", "ok");
+      } catch (err) {
+        setBoxStatus(el.deleteStaffStatus, "Network error: " + err.message, "err");
+        el.confirmDeleteStaffBtn.disabled = false;
+      }
     }
 
     function downloadCSV(filename, headers, rows) {
@@ -1513,6 +1901,26 @@
     el.staffEnrollFilter.addEventListener("change", renderStaffTable);
     el.staffDeptFilter.addEventListener("change", renderStaffTable);
     el.staffSearch.addEventListener("input", renderStaffTable);
+
+    // Staff CRUD modal listeners
+    el.openAddStaffBtn.addEventListener("click", openAddStaffModal);
+    el.closeAddStaffBtn.addEventListener("click", closeAddStaffModal);
+    el.cancelAddStaffBtn.addEventListener("click", closeAddStaffModal);
+    el.addStaffModal.addEventListener("click", (e) => { if (e.target === el.addStaffModal) closeAddStaffModal(); });
+    el.genAddPinBtn.addEventListener("click", () => { el.addPin.value = generateRandomPin(); });
+    el.saveAddStaffBtn.addEventListener("click", () => submitAddStaff(false));
+    el.saveAndEnrollBtn.addEventListener("click", () => submitAddStaff(true));
+
+    el.closeEditStaffBtn.addEventListener("click", closeEditStaffModal);
+    el.cancelEditStaffBtn.addEventListener("click", closeEditStaffModal);
+    el.editStaffModal.addEventListener("click", (e) => { if (e.target === el.editStaffModal) closeEditStaffModal(); });
+    el.genEditPinBtn.addEventListener("click", () => { el.editPin.value = generateRandomPin(); });
+    el.saveEditStaffBtn.addEventListener("click", submitEditStaff);
+
+    el.closeDeleteStaffBtn.addEventListener("click", closeDeleteStaffModal);
+    el.cancelDeleteStaffBtn.addEventListener("click", closeDeleteStaffModal);
+    el.deleteStaffModal.addEventListener("click", (e) => { if (e.target === el.deleteStaffModal) closeDeleteStaffModal(); });
+    el.confirmDeleteStaffBtn.addEventListener("click", submitDeleteStaff);
 
     el.closeModalBtn.addEventListener("click", () => el.detailModal.classList.remove("open"));
     el.detailModal.addEventListener("click", (e) => { if (e.target === el.detailModal) el.detailModal.classList.remove("open"); });
