@@ -1,9 +1,10 @@
-const CACHE_NAME = "kvku-attendance-v5";
+const CACHE_NAME = "kvku-attendance-v6";
 const SHELL_FILES = [
   "./",
   "./index.html",
   "./mobile.html",
   "./kiosk.html",
+  "./dashboard.html",
   "./admin.html",
   "./enroll.html",
   "./config.js",

@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVKU Live Attendance Dashboard</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="theme-color" content="#0f172a" />
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel-2: #162033; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444; --orange: #f97316;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; padding: 18px;
+    }
+    .container { max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Centered Logo Header */
+    .logo-header { display: flex; justify-content: center; }
+    .logo-badge {
+      background: #f8fafc; padding: 8px 18px; border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center;
+    }
+    .logo-badge img { height: 48px; width: auto; max-width: 100%; display: block; object-fit: contain; }
+
+    .title-bar { text-align: center; }
+    .title-bar h1 { font-size: 1.55rem; margin-bottom: 4px; }
+    .title-bar p { color: var(--muted); font-size: 0.9rem; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .login-card { max-width: 440px; width: 100%; margin: 12px auto; display: flex; flex-direction: column; gap: 12px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+    input[type="password"], input[type="text"], input[type="date"], select {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.92rem;
+    }
+    input[type="date"] { color-scheme: dark; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+    .check-row input { width: auto; accent-color: var(--primary); }
+
+    button, a.btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 9px 14px; border-radius: 8px; border: none; font-weight: 700;
+      font-size: 0.86rem; cursor: pointer; background: var(--primary); color: #fff; text-decoration: none;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: #334155; color: var(--text); }
+    button.secondary:hover { background: #475569; }
+    button.danger { background: rgba(239,68,68,0.18); border: 1px solid #991b1b; color: #fca5a5; }
+    .status {
+      padding: 10px 12px; border-radius: 8px; background: #0f172a;
+      border: 1px solid var(--border); font-size: 0.86rem;
+    }
+    .status.err { border-color: var(--red); color: #fca5a5; }
+    .hidden { display: none !important; }
+
+    /* Live Control Bar */
+    .live-bar {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+    }
+    .live-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.6px;
+      background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.45);
+    }
+    .live-pill.paused { background: rgba(148,163,184,0.15); color: #cbd5e1; border-color: var(--border); }
+    .live-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--green);
+      animation: pulse 1.6s infinite;
+    }
+    .live-pill.paused .live-dot { background: #94a3b8; animation: none; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
+      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+    }
+    .clock-block { display: flex; flex-direction: column; }
+    .clock-time { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .clock-date { font-size: 0.78rem; color: var(--muted); }
+    .live-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .live-right select, .live-right input[type="date"] { width: auto; padding: 7px 10px; font-size: 0.84rem; }
+    .sync-meta { font-size: 0.78rem; color: var(--muted); }
+
+    /* KPI Row */
+    .kpi-grid { display: grid; grid-template-columns: 1.35fr repeat(4, 1fr); gap: 14px; }
+    @media (max-width: 1020px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } .kpi.rate-card { grid-column: 1 / -1; } }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+      cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+    }
+    .kpi:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .kpi .label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+    .kpi .val { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; }
+    .kpi .sub { font-size: 0.8rem; color: var(--muted); }
+    .kpi.k-blue .val { color: #60a5fa; }
+    .kpi.k-green .val { color: #4ade80; }
+    .kpi.k-amber .val { color: #fbbf24; }
+    .kpi.k-red .val { color: #f87171; }
+    .rate-bar-bg { width: 100%; height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin-top: 4px; }
+    .rate-bar-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #3b82f6); border-radius: 999px; width: 0%; transition: width 0.5s ease; }
+
+    /* Main Split: Department Breakdown + Live Activity Feed */
+    .main-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .section-head h2 { font-size: 1.05rem; }
+    .section-head span { font-size: 0.8rem; color: var(--muted); }
+
+    /* Department Bars */
+    .dept-list { display: flex; flex-direction: column; gap: 12px; max-height: 370px; overflow-y: auto; padding-right: 4px; }
+    .dept-row {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+      cursor: pointer; transition: border-color 0.15s;
+    }
+    .dept-row:hover { border-color: var(--primary); }
+    .dept-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 7px; font-size: 0.88rem; }
+    .dept-name { font-weight: 700; }
+    .dept-nums { font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .dept-nums strong { color: var(--text); }
+    .stacked-bar { height: 9px; background: #1e293b; border-radius: 999px; overflow: hidden; display: flex; }
+    .seg-ontime { background: var(--green); height: 100%; transition: width 0.4s; }
+    .seg-late { background: var(--amber); height: 100%; transition: width 0.4s; }
+    .dept-legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
+
+    /* Live Feed */
+    .feed-list { display: flex; flex-direction: column; gap: 8px; max-height: 370px; overflow-y: auto; padding-right: 4px; }
+    .feed-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .feed-item.new-flash { border-color: var(--green); background: rgba(34,197,94,0.12); }
+    .feed-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .feed-who strong { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .feed-who small { font-size: 0.76rem; color: var(--muted); }
+    .feed-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
+
+    /* Pills */
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+    }
+    .pill.green { background: rgba(34,197,94,0.18); color: #86efac; }
+    .pill.amber { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .pill.red { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .pill.blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
+    .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
+    .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+
+    /* Staff Status Table Section */
+    .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .ftab {
+      background: #0f172a; color: var(--muted); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .ftab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .table-tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .table-tools input, .table-tools select { flex: 1; min-width: 170px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; max-height: 400px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+    thead th {
+      position: sticky; top: 0; z-index: 2;
+      background: #0f172a; color: var(--muted); text-align: left;
+      padding: 10px 12px; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.4px;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    tbody td { padding: 9px 12px; border-bottom: 1px solid rgba(51,65,85,0.6); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(59,130,246,0.06); }
+    .empty { text-align: center; color: var(--muted); padding: 22px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo-header">
+      <div class="logo-badge">
+        <img src="logo-kv.png" alt="Kolej Vokasional Kuching" />
+      </div>
+    </div>
+
+    <div class="title-bar">
+      <h1>Live Executive Attendance Dashboard</h1>
+      <p>Kolej Vokasional Kuching — Real-Time Staff Presence Overview</p>
+    </div>
+
+    <!-- Sign-In Card -->
+    <section class="card login-card" id="loginCard">
+      <p style="font-size:0.88rem;color:#94a3b8;">Enter the Admin access key to open the read-only live attendance monitor.</p>
+      <div>
+        <label for="accessKey">Access Key (Admin Secret)</label>
+        <input id="accessKey" type="password" placeholder="Enter access key" autocomplete="current-password" />
+      </div>
+      <label class="check-row">
+        <input id="rememberMe" type="checkbox" checked />
+        <span>Stay signed in on this device</span>
+      </label>
+      <button id="loginBtn" type="button">Open Live Dashboard</button>
+      <div style="text-align:center;">
+        <a href="index.html" style="color:#94a3b8;font-size:0.84rem;">← Back to Home Menu</a>
+      </div>
+      <div class="status hidden" id="loginStatus"></div>
+    </section>
+
+    <!-- Live Dashboard Body -->
+    <div id="dashWrap" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="live-bar">
+        <div class="live-left">
+          <div class="live-pill" id="livePill">
+            <span class="live-dot"></span>
+            <span id="liveLabel">LIVE</span>
+          </div>
+          <div class="clock-block">
+            <span class="clock-time" id="liveClock">--:--:--</span>
+            <span class="clock-date" id="liveDate">--</span>
+          </div>
+          <span class="sync-meta" id="lastSyncText">Syncing...</span>
+        </div>
+
+        <div class="live-right">
+          <input id="viewDate" type="date" title="Select date to view" />
+          <select id="refreshInterval" title="Auto-refresh interval">
+            <option value="15000">Auto: 15s</option>
+            <option value="30000" selected>Auto: 30s</option>
+            <option value="60000">Auto: 60s</option>
+            <option value="0">Auto: Paused</option>
+          </select>
+          <button class="secondary" id="refreshNowBtn" type="button">Refresh</button>
+          <button class="secondary" id="fullscreenBtn" type="button">Fullscreen</button>
+          <button class="danger" id="logoutBtn" type="button">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="status err hidden" id="dashError"></div>
+
+      <!-- KPI Cards -->
+      <section class="kpi-grid">
+        <div class="kpi rate-card k-blue" data-jump="all">
+          <span class="label">Overall Attendance Rate</span>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+            <span class="val" id="kpiRate">0%</span>
+            <span class="sub" id="kpiRateSub">0 of 0 active staff</span>
+          </div>
+          <div class="rate-bar-bg"><div class="rate-bar-fill" id="rateBarFill"></div></div>
+          <span class="sub" id="kpiWorkStart">Work Start: 08:00:00</span>
+        </div>
+
+        <div class="kpi k-green" data-jump="onsite">
+          <span class="label">Present Today</span>
+          <span class="val" id="kpiPresent">0</span>
+          <span class="sub" id="kpiInBuilding">0 currently on-site</span>
+        </div>
+
+        <div class="kpi k-green" data-jump="ontime">
+          <span class="label">On Time</span>
+          <span class="val" id="kpiOnTime">0</span>
+          <span class="sub" id="kpiOnTimePct">0% of present</span>
+        </div>
+
+        <div class="kpi k-amber" data-jump="late">
+          <span class="label">Late Arrivals</span>
+          <span class="val" id="kpiLate">0</span>
+          <span class="sub">Click to view list</span>
+        </div>
+
+        <div class="kpi k-red" data-jump="absent">
+          <span class="label">Not Clocked In</span>
+          <span class="val" id="kpiAbsent">0</span>
+          <span class="sub">Click to view list</span>
+        </div>
+      </section>
+
+      <!-- Middle Split: Department Breakdown & Live Punch Stream -->
+      <section class="main-grid">
+        <div class="card">
+          <div class="section-head">
+            <h2>Department Attendance Breakdown</h2>
+            <span>Click a department to filter below</span>
+          </div>
+          <div class="dept-list" id="deptList">
+            <div class="empty">Loading departments...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>Live Clock-In / Clock-Out Feed</h2>
+            <span id="feedCount">0 punches today</span>
+          </div>
+          <div class="feed-list" id="feedList">
+            <div class="empty">No clock-ins recorded yet for this date.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Staff Presence Table -->
+      <section class="card" id="staffSection">
+        <div class="section-head">
+          <h2>Staff Presence Status</h2>
+          <span id="tableCountInfo">Showing 0 staff</span>
+        </div>
+
+        <div class="filter-tabs" id="filterTabs">
+          <button class="ftab active" data-filter="all" type="button">All Active</button>
+          <button class="ftab" data-filter="onsite" type="button">Currently On-Site</button>
+          <button class="ftab" data-filter="ontime" type="button">On Time</button>
+          <button class="ftab" data-filter="late" type="button">Late</button>
+          <button class="ftab" data-filter="absent" type="button">Not Clocked In</button>
+        </div>
+
+        <div class="table-tools">
+          <select id="deptFilter"><option value="">All Departments</option></select>
+          <input id="staffSearch" type="text" placeholder="Search staff by name or ID..." />
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Employee ID</th>
+                <th>Full Name</th>
+                <th>Department</th>
+                <th>Presence</th>
+                <th>Status</th>
+                <th>First In</th>
+                <th>Last Out</th>
+                <th>Latest Station</th>
+              </tr>
+            </thead>
+            <tbody id="staffTbody">
+              <tr><td colspan="8" class="empty">Loading staff status...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const SHARED = window.ATTENDANCE_CONFIG || {};
+    const SCRIPT_URL = SHARED.SCRIPT_URL || "";
+
+    let authKey = localStorage.getItem("kvku_boss_key") || sessionStorage.getItem("kvku_admin_secret") || "";
+    let pollTimer = null;
+    let isFetching = false;
+    let workStartTime = "08:00:00";
+    let serverToday = "";
+    let employees = [];
+    let logs = [];
+    let staffRows = [];
+    let activeFilter = "all";
+    let seenLogKeys = new Set();
+    let firstLoadDone = false;
+
+    const el = {
+      loginCard: document.getElementById("loginCard"),
+      accessKey: document.getElementById("accessKey"),
+      rememberMe: document.getElementById("rememberMe"),
+      loginBtn: document.getElementById("loginBtn"),
+      loginStatus: document.getElementById("loginStatus"),
+      dashWrap: document.getElementById("dashWrap"),
+      dashError: document.getElementById("dashError"),
+
+      livePill: document.getElementById("livePill"),
+      liveLabel: document.getElementById("liveLabel"),
+      liveClock: document.getElementById("liveClock"),
+      liveDate: document.getElementById("liveDate"),
+      lastSyncText: document.getElementById("lastSyncText"),
+      viewDate: document.getElementById("viewDate"),
+      refreshInterval: document.getElementById("refreshInterval"),
+      refreshNowBtn: document.getElementById("refreshNowBtn"),
+      fullscreenBtn: document.getElementById("fullscreenBtn"),
+      logoutBtn: document.getElementById("logoutBtn"),
+
+      kpiRate: document.getElementById("kpiRate"),
+      kpiRateSub: document.getElementById("kpiRateSub"),
+      rateBarFill: document.getElementById("rateBarFill"),
+      kpiWorkStart: document.getElementById("kpiWorkStart"),
+      kpiPresent: document.getElementById("kpiPresent"),
+      kpiInBuilding: document.getElementById("kpiInBuilding"),
+      kpiOnTime: document.getElementById("kpiOnTime"),
+      kpiOnTimePct: document.getElementById("kpiOnTimePct"),
+      kpiLate: document.getElementById("kpiLate"),
+      kpiAbsent: document.getElementById("kpiAbsent"),
+
+      deptList: document.getElementById("deptList"),
+      feedList: document.getElementById("feedList"),
+      feedCount: document.getElementById("feedCount"),
+
+      staffSection: document.getElementById("staffSection"),
+      deptFilter: document.getElementById("deptFilter"),
+      staffSearch: document.getElementById("staffSearch"),
+      tableCountInfo: document.getElementById("tableCountInfo"),
+      staffTbody: document.getElementById("staffTbody")
+    };
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateClock() {
+      const now = new Date();
+      el.liveClock.textContent = now.toLocaleTimeString([], { hour12: false });
+      el.liveDate.textContent = now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function setLoginError(msg) {
+      el.loginStatus.textContent = msg;
+      el.loginStatus.className = "status err";
+    }
+
+    function showDashError(msg) {
+      if (!msg) { el.dashError.classList.add("hidden"); return; }
+      el.dashError.textContent = msg;
+      el.dashError.classList.remove("hidden");
+    }
+
+    async function fetchReport(dateStr) {
+      let url = SCRIPT_URL + "?action=admin_report&adminKey=" + encodeURIComponent(authKey);
+      if (dateStr) url += "&from=" + encodeURIComponent(dateStr) + "&to=" + encodeURIComponent(dateStr);
+      const res = await fetch(url, { redirect: "follow" });
+      return await res.json();
+    }
+
+    function updateLivePill() {
+      const ms = Number(el.refreshInterval.value);
+      const isToday = !el.viewDate.value || el.viewDate.value === serverToday;
+      if (ms > 0 && isToday) {
+        el.livePill.className = "live-pill";
+        el.liveLabel.textContent = "LIVE";
+      } else if (!isToday) {
+        el.livePill.className = "live-pill paused";
+        el.liveLabel.textContent = "HISTORY";
+      } else {
+        el.livePill.className = "live-pill paused";
+        el.liveLabel.textContent = "PAUSED";
+      }
+    }
+
+    function schedulePolling() {
+      clearInterval(pollTimer);
+      updateLivePill();
+      const ms = Number(el.refreshInterval.value);
+      if (ms > 0) {
+        pollTimer = setInterval(() => {
+          if (document.visibilityState === "visible") {
+            refreshDashboard(true);
+          }
+        }, ms);
+      }
+    }
+
+    function processData() {
+      const empById = new Map();
+      const activeStaff = employees.filter(e => String(e.status || "").toLowerCase() === "active");
+      for (const e of activeStaff) empById.set(e.id, e);
+
+      const logsByEmp = new Map();
+      for (const l of logs) {
+        if (!logsByEmp.has(l.employeeId)) logsByEmp.set(l.employeeId, []);
+        logsByEmp.get(l.employeeId).push(l);
+      }
+
+      let present = 0, onTime = 0, late = 0, absent = 0, onSiteNow = 0;
+      const deptStats = new Map();
+      const rows = [];
+
+      for (const emp of activeStaff) {
+        const dept = emp.department || "General";
+        if (!deptStats.has(dept)) deptStats.set(dept, { name: dept, total: 0, onTime: 0, late: 0, absent: 0 });
+        const ds = deptStats.get(dept);
+        ds.total++;
+
+        const punches = (logsByEmp.get(emp.id) || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+        const inPunches = punches.filter(p => p.action === "IN");
+        const outPunches = punches.filter(p => p.action === "OUT");
+        const latest = punches.length > 0 ? punches[punches.length - 1] : null;
+
+        const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
+        const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
+
+        let status = "Absent";
+        let presence = "Not In";
+        if (firstIn) {
+          present++;
+          if (firstIn > workStartTime) {
+            status = "Late";
+            late++;
+            ds.late++;
+          } else {
+            status = "On Time";
+            onTime++;
+            ds.onTime++;
+          }
+          if (latest && latest.action === "IN") {
+            presence = "On-Site";
+            onSiteNow++;
+          } else {
+            presence = "Clocked Out";
+          }
+        } else {
+          absent++;
+          ds.absent++;
+        }
+
+        rows.push({
+          id: emp.id,
+          name: emp.name,
+          department: dept,
+          presence,
+          status,
+          firstIn,
+          lastOut,
+          latestStation: latest ? latest.stationName : "—",
+          latestTime: latest ? latest.time : ""
+        });
+      }
+
+      staffRows = rows;
+
+      // Update KPIs
+      const total = activeStaff.length;
+      const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+      const onTimePct = present > 0 ? Math.round((onTime / present) * 100) : 0;
+
+      el.kpiRate.textContent = rate + "%";
+      el.kpiRateSub.textContent = `${present} of ${total} active staff`;
+      el.rateBarFill.style.width = rate + "%";
+      el.kpiWorkStart.textContent = "Work Start: " + workStartTime;
+      el.kpiPresent.textContent = present;
+      el.kpiInBuilding.textContent = `${onSiteNow} currently on-site`;
+      el.kpiOnTime.textContent = onTime;
+      el.kpiOnTimePct.textContent = `${onTimePct}% of present`;
+      el.kpiLate.textContent = late;
+      el.kpiAbsent.textContent = absent;
+
+      // Populate department filter dropdown
+      const depts = Array.from(deptStats.keys()).sort();
+      const prevDept = el.deptFilter.value;
+      el.deptFilter.innerHTML = '<option value="">All Departments</option>' +
+        depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+      if (depts.includes(prevDept)) el.deptFilter.value = prevDept;
+
+      // Render Department Breakdown
+      const deptArr = Array.from(deptStats.values()).sort((a, b) => a.name.localeCompare(b.name));
+      if (deptArr.length === 0) {
+        el.deptList.innerHTML = '<div class="empty">No active staff configured yet.</div>';
+      } else {
+        el.deptList.innerHTML = deptArr.map(d => {
+          const dPresent = d.onTime + d.late;
+          const pct = d.total > 0 ? Math.round((dPresent / d.total) * 100) : 0;
+          const onTimeW = d.total > 0 ? (d.onTime / d.total) * 100 : 0;
+          const lateW = d.total > 0 ? (d.late / d.total) * 100 : 0;
+          return `
+            <div class="dept-row" data-dept="${esc(d.name)}">
+              <div class="dept-top">
+                <span class="dept-name">${esc(d.name)}</span>
+                <span class="dept-nums"><strong>${dPresent}/${d.total}</strong> present (${pct}%)</span>
+              </div>
+              <div class="stacked-bar">
+                <div class="seg-ontime" style="width:${onTimeW.toFixed(1)}%"></div>
+                <div class="seg-late" style="width:${lateW.toFixed(1)}%"></div>
+              </div>
+              <div class="dept-legend">
+                <span style="color:#86efac;">On Time: ${d.onTime}</span>
+                <span style="color:#fcd34d;">Late: ${d.late}</span>
+                <span style="color:#fca5a5;">Not In: ${d.absent}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        el.deptList.querySelectorAll(".dept-row").forEach(row => {
+          row.addEventListener("click", () => {
+            el.deptFilter.value = row.getAttribute("data-dept");
+            renderStaffTable();
+            el.staffSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        });
+      }
+
+      // Render Live Activity Feed (most recent 35 punches)
+      const sortedLogs = logs.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+      el.feedCount.textContent = `${sortedLogs.length} punch${sortedLogs.length === 1 ? "" : "es"} recorded`;
+
+      if (sortedLogs.length === 0) {
+        el.feedList.innerHTML = '<div class="empty">No clock-ins recorded yet for this date.</div>';
+      } else {
+        const recent = sortedLogs.slice(0, 35);
+        el.feedList.innerHTML = recent.map(l => {
+          const logKey = `${l.timestamp}|${l.employeeId}|${l.action}`;
+          const isNew = firstLoadDone && !seenLogKeys.has(logKey);
+          const emp = empById.get(l.employeeId);
+          const deptLabel = emp && emp.department ? emp.department : "";
+          const srcLabel = l.source === "MOBILE_GPS" ? "Mobile GPS" : (l.source === "KIOSK_OFFLINE" ? "Kiosk (Offline)" : "Kiosk PC");
+          return `
+            <div class="feed-item${isNew ? " new-flash" : ""}">
+              <div class="feed-who">
+                <strong>${esc(l.fullName || l.employeeId)}</strong>
+                <small>${esc(l.employeeId)}${deptLabel ? " • " + esc(deptLabel) : ""} • ${esc(l.stationName)}</small>
+              </div>
+              <div class="feed-right">
+                <span class="mono">${esc(l.time)}</span>
+                <div style="display:flex;gap:5px;">
+                  <span class="pill ${l.action === "IN" ? "green" : "orange"}">${esc(l.action)}</span>
+                  <span class="pill ${l.source === "MOBILE_GPS" ? "blue" : "gray"}">${esc(srcLabel)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        for (const l of sortedLogs) {
+          seenLogKeys.add(`${l.timestamp}|${l.employeeId}|${l.action}`);
+        }
+      }
+      firstLoadDone = true;
+
+      renderStaffTable();
+    }
+
+    function renderStaffTable() {
+      const dept = el.deptFilter.value;
+      const q = el.staffSearch.value.trim().toLowerCase();
+
+      const filtered = staffRows.filter(r => {
+        if (activeFilter === "onsite" && r.presence !== "On-Site") return false;
+        if (activeFilter === "ontime" && r.status !== "On Time") return false;
+        if (activeFilter === "late" && r.status !== "Late") return false;
+        if (activeFilter === "absent" && r.status !== "Absent") return false;
+        if (dept && r.department !== dept) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      el.tableCountInfo.textContent = `Showing ${filtered.length} of ${staffRows.length} active staff`;
+
+      if (filtered.length === 0) {
+        el.staffTbody.innerHTML = '<tr><td colspan="8" class="empty">No staff match the selected filter.</td></tr>';
+        return;
+      }
+
+      el.staffTbody.innerHTML = filtered.map(r => {
+        const presCls = r.presence === "On-Site" ? "green" : (r.presence === "Clocked Out" ? "blue" : "gray");
+        const stCls = r.status === "On Time" ? "green" : (r.status === "Late" ? "amber" : "red");
+        return `
+          <tr>
+            <td class="mono"><strong>${esc(r.id)}</strong></td>
+            <td>${esc(r.name)}</td>
+            <td>${esc(r.department)}</td>
+            <td><span class="pill ${presCls}">${esc(r.presence)}</span></td>
+            <td><span class="pill ${stCls}">${esc(r.status)}</span></td>
+            <td class="mono">${esc(r.firstIn || "—")}</td>
+            <td class="mono">${esc(r.lastOut || "—")}</td>
+            <td>${esc(r.latestStation)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function refreshDashboard(silent = false) {
+      if (isFetching || !authKey) return;
+      isFetching = true;
+      if (!silent) el.refreshNowBtn.textContent = "Syncing...";
+      try {
+        const targetDate = el.viewDate.value || "";
+        const json = await fetchReport(targetDate);
+        if (!json.ok) {
+          showDashError(json.error || "Unable to fetch attendance data");
+          return;
+        }
+        showDashError("");
+        serverToday = json.today || serverToday;
+        if (!el.viewDate.value && serverToday) el.viewDate.value = serverToday;
+        workStartTime = json.workStartTime || "08:00:00";
+        employees = json.employees || [];
+        logs = json.logs || [];
+        processData();
+        updateLivePill();
+        el.lastSyncText.textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
+      } catch (err) {
+        showDashError("Refresh failed: " + err.message);
+      } finally {
+        isFetching = false;
+        el.refreshNowBtn.textContent = "Refresh";
+      }
+    }
+
+    async function signIn(secret, silent = false) {
+      if (!secret) {
+        if (!silent) setLoginError("Please enter the access key.");
+        return;
+      }
+      el.loginBtn.disabled = true;
+      if (!silent) {
+        el.loginStatus.textContent = "Connecting to live attendance feed...";
+        el.loginStatus.className = "status";
+      }
+      try {
+        authKey = secret;
+        const json = await fetchReport("");
+        if (!json.ok) {
+          authKey = "";
+          localStorage.removeItem("kvku_boss_key");
+          if (!silent) setLoginError(json.error || "Invalid access key");
+          el.loginBtn.disabled = false;
+          return;
+        }
+        if (el.rememberMe.checked) localStorage.setItem("kvku_boss_key", secret);
+        else localStorage.removeItem("kvku_boss_key");
+
+        serverToday = json.today;
+        el.viewDate.value = serverToday;
+        workStartTime = json.workStartTime || "08:00:00";
+        employees = json.employees || [];
+        logs = json.logs || [];
+        seenLogKeys.clear();
+        firstLoadDone = false;
+
+        el.loginCard.classList.add("hidden");
+        el.dashWrap.classList.remove("hidden");
+        processData();
+        el.lastSyncText.textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
+        schedulePolling();
+      } catch (err) {
+        authKey = "";
+        if (!silent) setLoginError("Connection error: " + err.message);
+        el.loginBtn.disabled = false;
+      }
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      document.querySelectorAll(".ftab").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-filter") === f);
+      });
+      renderStaffTable();
+    }
+
+    // Event bindings
+    el.loginBtn.addEventListener("click", () => signIn(el.accessKey.value.trim()));
+    el.accessKey.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") signIn(el.accessKey.value.trim());
+    });
+
+    el.logoutBtn.addEventListener("click", () => {
+      clearInterval(pollTimer);
+      authKey = "";
+      localStorage.removeItem("kvku_boss_key");
+      sessionStorage.removeItem("kvku_admin_secret");
+      el.accessKey.value = "";
+      el.loginBtn.disabled = false;
+      el.loginStatus.className = "status hidden";
+      el.dashWrap.classList.add("hidden");
+      el.loginCard.classList.remove("hidden");
+    });
+
+    el.refreshNowBtn.addEventListener("click", () => refreshDashboard(false));
+    el.refreshInterval.addEventListener("change", schedulePolling);
+    el.viewDate.addEventListener("change", () => {
+      seenLogKeys.clear();
+      firstLoadDone = false;
+      refreshDashboard(false);
+    });
+
+    el.fullscreenBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    document.querySelectorAll(".ftab").forEach(btn => {
+      btn.addEventListener("click", () => setFilter(btn.getAttribute("data-filter")));
+    });
+
+    document.querySelectorAll(".kpi[data-jump]").forEach(card => {
+      card.addEventListener("click", () => {
+        setFilter(card.getAttribute("data-jump"));
+        el.staffSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+    el.deptFilter.addEventListener("change", renderStaffTable);
+    el.staffSearch.addEventListener("input", renderStaffTable);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && authKey && Number(el.refreshInterval.value) > 0) {
+        refreshDashboard(true);
+      }
+    });
+
+    // Auto sign-in if saved on this device
+    if (authKey) {
+      el.accessKey.value = authKey;
+      signIn(authKey, true);
+    }
+  </script>
+</body>
+</html>
