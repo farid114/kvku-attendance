@@ -146,7 +146,17 @@
     .pill.red { background: rgba(239,68,68,0.2); color: #fca5a5; }
     .pill.blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
     .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
+    .pill.purple { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+    .pill.teal { background: rgba(20,184,166,0.2); color: #5eead4; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    tbody tr.holiday-row { background: rgba(168,85,247,0.09); }
+    .holiday-banner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 12px 16px; border-radius: 12px;
+      background: rgba(168,85,247,0.14); border: 1px solid rgba(168,85,247,0.45);
+      color: #e9d5ff; font-size: 0.9rem;
+    }
+    .holiday-banner strong { color: #f5d0fe; }
 
     .meta-line {
       display: flex; justify-content: space-between; align-items: center;
@@ -236,6 +246,9 @@
       }
       tbody td { border-bottom: 1px solid #ccc; color: #000; padding: 3px 6px; line-height: 1.2; }
       tbody tr.weekend-row { background: #f3f4f6 !important; color: #555; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tbody tr.holiday-row { background: #f3e8ff !important; color: #3b0764; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .holiday-banner { background: #f3e8ff !important; border: 1px solid #7e22ce; color: #111; padding: 5px 10px; font-size: 0.78rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .holiday-banner strong { color: #000; }
       .mono { font-size: 0.74rem; white-space: nowrap; }
       .pill {
         border: 1px solid #666; background: none !important; color: #000 !important;
@@ -293,6 +306,7 @@
           <button class="tab-btn" data-tab="monthly" type="button">Monthly Report</button>
           <button class="tab-btn" data-tab="logs" type="button">Attendance Logs</button>
           <button class="tab-btn" data-tab="staff" type="button">Staff &amp; Enrollment</button>
+          <button class="tab-btn" data-tab="holidays" type="button">Public Holidays</button>
         </div>
         <div class="nav-actions">
           <a class="btn green" href="enroll.html">Face Enrollment</a>
@@ -306,6 +320,7 @@
       <!-- TAB 1: DAILY ATTENDANCE SUMMARY -->
       <section id="tab-daily" class="tab-panel" style="display:flex;flex-direction:column;gap:16px;">
         <div class="print-only" id="printMeta"></div>
+        <div class="holiday-banner hidden" id="dailyHolidayBanner"></div>
 
         <div class="kpi-grid">
           <div class="kpi k-blue">
@@ -326,7 +341,7 @@
           <div class="kpi k-red">
             <span class="label">Absent</span>
             <span class="val" id="kpiAbsent">0</span>
-            <span class="sub">No clock-in recorded</span>
+            <span class="sub" id="kpiAbsentSub">No clock-in recorded</span>
           </div>
         </div>
 
@@ -348,6 +363,8 @@
                 <option value="On Time">On Time</option>
                 <option value="Late">Late</option>
                 <option value="Absent">Absent</option>
+                <option value="Holiday">Public Holiday</option>
+                <option value="Holiday Duty">Holiday Duty</option>
               </select>
             </div>
             <div class="f grow">
@@ -678,6 +695,64 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 5: MALAYSIA & SARAWAK PUBLIC HOLIDAYS -->
+      <section id="tab-holidays" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f narrow" style="flex:0 0 130px;min-width:120px;">
+              <label for="holidayYearFilter">Year</label>
+              <select id="holidayYearFilter">
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="">All Years</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="holidayScopeFilter">Scope</label>
+              <select id="holidayScopeFilter">
+                <option value="">All Scopes</option>
+                <option value="Federal">Malaysia Federal</option>
+                <option value="Sarawak">Sarawak State</option>
+                <option value="Federal / Sarawak">Federal / Sarawak</option>
+                <option value="KVKU / Special">KVKU / Special</option>
+              </select>
+            </div>
+            <div class="f grow">
+              <label for="holidaySearch">Search Holiday</label>
+              <input id="holidaySearch" type="text" placeholder="Search by holiday name, date, or notes..." />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="seedHolidaysBtn" type="button" title="Load default Malaysia Federal & Sarawak holidays for the selected year">Load Year Defaults</button>
+              <button class="green" id="openAddHolidayBtn" type="button">+ Add Holiday</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="holidaysSummaryInfo">0 holidays loaded</span>
+            <span class="no-print">Malaysia Federal &amp; Sarawak state holidays automatically adjust Monthly Working Days, Daily Summary, and Executive Dashboard.</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Day</th>
+                  <th>Holiday Name</th>
+                  <th>Scope</th>
+                  <th>Notes</th>
+                  <th class="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="holidaysTbody">
+                <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">Loading public holidays...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -841,6 +916,69 @@
     </div>
   </div>
 
+  <!-- Modal 5: Add / Edit Public Holiday -->
+  <div class="modal-bg" id="holidayModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 id="holidayModalTitle" style="font-size:1.15rem;">Add Public Holiday</h2>
+        <button class="secondary small" id="closeHolidayModalBtn" type="button">Close</button>
+      </div>
+
+      <div class="form-grid">
+        <div>
+          <label for="holDate">Date *</label>
+          <input id="holDate" type="date" />
+        </div>
+        <div>
+          <label for="holScope">Scope *</label>
+          <select id="holScope">
+            <option value="Sarawak">Sarawak State</option>
+            <option value="Federal">Malaysia Federal</option>
+            <option value="Federal / Sarawak">Federal / Sarawak</option>
+            <option value="KVKU / Special">KVKU / Special (Cuti Peristiwa)</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label for="holName">Holiday Name *</label>
+          <input id="holName" type="text" placeholder="e.g. Sarawak Day, Cuti Peristiwa, Hari Gawai" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="holNotes">Notes (Optional)</label>
+          <input id="holNotes" type="text" placeholder="e.g. Replacement holiday / Gazette ref / Moon sighting" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="status hidden" id="holidayModalStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelHolidayModalBtn" type="button">Cancel</button>
+        <button class="green" id="saveHolidayBtn" type="button">Save Holiday</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6: Confirm Delete Holiday -->
+  <div class="modal-bg" id="deleteHolidayModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;color:#fca5a5;">Remove Public Holiday</h2>
+        <button class="secondary small" id="closeDeleteHolidayBtn" type="button">Close</button>
+      </div>
+
+      <div class="warn-box">
+        Remove <strong id="delHolName">—</strong> (<span class="mono" id="delHolDate">—</span>) from the holiday calendar?
+        Reports will treat this date as a regular working day (unless it is a weekend).
+      </div>
+
+      <div class="status hidden" id="deleteHolidayStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelDeleteHolidayBtn" type="button">Cancel</button>
+        <button class="danger-solid" id="confirmDeleteHolidayBtn" type="button">Remove Holiday</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
@@ -851,6 +989,10 @@
     let workStartTime = "08:00:00";
     let employees = [];
     let stations = [];
+    let holidays = [];
+    let holidayMap = new Map();
+    let editingHolidayOrigDate = "";
+    let pendingDeleteHoliday = null;
     let dailyLogs = [];
     let rangeLogs = [];
     let monthlyLogs = [];
@@ -883,6 +1025,8 @@
       kpiOnTime: document.getElementById("kpiOnTime"),
       kpiLate: document.getElementById("kpiLate"),
       kpiAbsent: document.getElementById("kpiAbsent"),
+      kpiAbsentSub: document.getElementById("kpiAbsentSub"),
+      dailyHolidayBanner: document.getElementById("dailyHolidayBanner"),
 
       dailyDate: document.getElementById("dailyDate"),
       dailyDept: document.getElementById("dailyDept"),
@@ -990,7 +1134,34 @@
       delEmpName: document.getElementById("delEmpName"),
       delEmpId: document.getElementById("delEmpId"),
       deleteStaffStatus: document.getElementById("deleteStaffStatus"),
-      confirmDeleteStaffBtn: document.getElementById("confirmDeleteStaffBtn")
+      confirmDeleteStaffBtn: document.getElementById("confirmDeleteStaffBtn"),
+
+      holidayYearFilter: document.getElementById("holidayYearFilter"),
+      holidayScopeFilter: document.getElementById("holidayScopeFilter"),
+      holidaySearch: document.getElementById("holidaySearch"),
+      seedHolidaysBtn: document.getElementById("seedHolidaysBtn"),
+      openAddHolidayBtn: document.getElementById("openAddHolidayBtn"),
+      holidaysSummaryInfo: document.getElementById("holidaysSummaryInfo"),
+      holidaysTbody: document.getElementById("holidaysTbody"),
+
+      holidayModal: document.getElementById("holidayModal"),
+      holidayModalTitle: document.getElementById("holidayModalTitle"),
+      closeHolidayModalBtn: document.getElementById("closeHolidayModalBtn"),
+      cancelHolidayModalBtn: document.getElementById("cancelHolidayModalBtn"),
+      holDate: document.getElementById("holDate"),
+      holScope: document.getElementById("holScope"),
+      holName: document.getElementById("holName"),
+      holNotes: document.getElementById("holNotes"),
+      holidayModalStatus: document.getElementById("holidayModalStatus"),
+      saveHolidayBtn: document.getElementById("saveHolidayBtn"),
+
+      deleteHolidayModal: document.getElementById("deleteHolidayModal"),
+      closeDeleteHolidayBtn: document.getElementById("closeDeleteHolidayBtn"),
+      cancelDeleteHolidayBtn: document.getElementById("cancelDeleteHolidayBtn"),
+      delHolName: document.getElementById("delHolName"),
+      delHolDate: document.getElementById("delHolDate"),
+      deleteHolidayStatus: document.getElementById("deleteHolidayStatus"),
+      confirmDeleteHolidayBtn: document.getElementById("confirmDeleteHolidayBtn")
     };
 
     function esc(str) {
@@ -1039,6 +1210,30 @@
       return await res.json();
     }
 
+    function setHolidays(list) {
+      holidays = Array.isArray(list) ? list.slice().sort((a, b) => a.date.localeCompare(b.date)) : [];
+      holidayMap = new Map();
+      for (const h of holidays) {
+        if (h && h.date) holidayMap.set(h.date, h);
+      }
+      const years = Array.from(new Set(holidays.map(h => h.date.slice(0, 4)).concat(["2026", "2027", "2028"]))).sort();
+      const prevY = el.holidayYearFilter.value;
+      el.holidayYearFilter.innerHTML = years.map(y => `<option value="${esc(y)}">${esc(y)}</option>`).join("") +
+        '<option value="">All Years</option>';
+      if (prevY === "" || years.includes(prevY)) el.holidayYearFilter.value = prevY;
+      else if (serverToday && years.includes(serverToday.slice(0, 4))) el.holidayYearFilter.value = serverToday.slice(0, 4);
+    }
+
+    function getHolidayForDate(dateStr) {
+      return holidayMap.get(String(dateStr || "").slice(0, 10)) || null;
+    }
+
+    function getDayName(dateStr) {
+      const p = String(dateStr || "").split("-").map(Number);
+      if (p.length !== 3 || p.some(isNaN)) return "";
+      return DAY_NAMES[new Date(p[0], p[1] - 1, p[2]).getDay()];
+    }
+
     function getMonthMeta(ym) {
       const [yStr, mStr] = String(ym || "").split("-");
       const year = Number(yStr);
@@ -1049,15 +1244,25 @@
       const label = `${MONTH_NAMES[month - 1]} ${year}`;
       let elapsedWorkDays = 0;
       let totalWorkDays = 0;
+      let elapsedHolidays = 0;
+      let totalWeekdayHolidays = 0;
       for (let d = 1; d <= daysInMonth; d++) {
         const dow = new Date(year, month - 1, d).getDay();
         if (dow === 0 || dow === 6) continue;
-        totalWorkDays++;
         const ds = `${year}-${pad2(month)}-${pad2(d)}`;
+        const isHol = holidayMap.has(ds);
+        if (isHol) {
+          totalWeekdayHolidays++;
+          if (!serverToday || ds <= serverToday) elapsedHolidays++;
+          continue;
+        }
+        totalWorkDays++;
         if (!serverToday || ds <= serverToday) elapsedWorkDays++;
       }
-      const defaultWorkDays = elapsedWorkDays > 0 ? elapsedWorkDays : totalWorkDays;
-      return { year, month, daysInMonth, from, to, label, defaultWorkDays, totalWorkDays };
+      const isCurrentOrPast = elapsedWorkDays > 0;
+      const defaultWorkDays = isCurrentOrPast ? elapsedWorkDays : Math.max(1, totalWorkDays);
+      const weekdayHolidays = isCurrentOrPast ? elapsedHolidays : totalWeekdayHolidays;
+      return { year, month, daysInMonth, from, to, label, defaultWorkDays, totalWorkDays, weekdayHolidays, totalWeekdayHolidays };
     }
 
     function populateFilters() {
@@ -1122,6 +1327,15 @@
         byEmp.get(log.employeeId).push(log);
       }
 
+      const selectedDate = el.dailyDate.value || serverToday;
+      const holiday = getHolidayForDate(selectedDate);
+      if (holiday) {
+        el.dailyHolidayBanner.innerHTML = `<div><strong>Public Holiday (${esc(holiday.scope)}):</strong> ${esc(holiday.name)}${holiday.notes ? " — " + esc(holiday.notes) : ""}</div><span class="pill purple">Non-Working Day</span>`;
+        el.dailyHolidayBanner.classList.remove("hidden");
+      } else {
+        el.dailyHolidayBanner.classList.add("hidden");
+      }
+
       const activeEmployees = employees.filter(e => String(e.status || "").toLowerCase() === "active");
       const rows = [];
       let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0;
@@ -1143,12 +1357,19 @@
           }
         }
 
-        let status = "Absent";
+        let status = holiday ? "Holiday" : "Absent";
         if (firstIn) {
           presentCount++;
-          if (firstIn > workStartTime) { status = "Late"; lateCount++; }
-          else { status = "On Time"; onTimeCount++; }
-        } else {
+          if (holiday) {
+            status = "Holiday Duty";
+          } else if (firstIn > workStartTime) {
+            status = "Late";
+            lateCount++;
+          } else {
+            status = "On Time";
+            onTimeCount++;
+          }
+        } else if (!holiday) {
           absentCount++;
         }
 
@@ -1161,9 +1382,10 @@
       el.kpiActive.textContent = activeEmployees.length;
       el.kpiWorkStart.textContent = "Work Start: " + workStartTime;
       el.kpiPresent.textContent = presentCount;
-      el.kpiOnTime.textContent = onTimeCount + " on time";
+      el.kpiOnTime.textContent = holiday ? (presentCount + " holiday duty") : (onTimeCount + " on time");
       el.kpiLate.textContent = lateCount;
       el.kpiAbsent.textContent = absentCount;
+      el.kpiAbsentSub.textContent = holiday ? ("Public holiday: " + holiday.name) : "No clock-in recorded";
 
       currentDailyRows = rows;
       renderDailyTable();
@@ -1176,14 +1398,15 @@
 
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
-        if (st === "Present" && r.status === "Absent") return false;
+        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
         return true;
       });
 
-      el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value})`;
-      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dept ? " • Department: " + dept : ""} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
+      const dailyHol = getHolidayForDate(el.dailyDate.value);
+      el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value}${dailyHol ? " — " + dailyHol.name : ""})`;
+      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dailyHol ? " • Public Holiday (" + dailyHol.scope + "): " + dailyHol.name : ""}${dept ? " • Department: " + dept : ""} • Work Start: ${workStartTime}`;
 
       if (filtered.length === 0) {
         el.dailyTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
@@ -1191,7 +1414,11 @@
       }
 
       el.dailyTbody.innerHTML = filtered.map(r => {
-        const badgeCls = r.status === "On Time" ? "green" : (r.status === "Late" ? "amber" : "red");
+        let badgeCls = "red";
+        if (r.status === "On Time") badgeCls = "green";
+        else if (r.status === "Late") badgeCls = "amber";
+        else if (r.status === "Holiday") badgeCls = "purple";
+        else if (r.status === "Holiday Duty") badgeCls = "blue";
         return `
           <tr class="clickable" data-emp="${esc(r.id)}">
             <td class="mono"><strong>${esc(r.id)}</strong></td>
@@ -1282,10 +1509,14 @@
         workStartTime = json.workStartTime || workStartTime;
         employees = json.employees || employees;
         stations = json.stations || stations;
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         monthlyLogs = json.logs || [];
         loadedMonthKey = ym;
+        const updatedMeta = getMonthMeta(ym);
+        el.monthlyWorkDays.value = updatedMeta.defaultWorkDays;
         populateFilters();
         renderMonthlyReport();
+        renderHolidaysTable();
         setPortalStatus("");
       } catch (err) {
         setPortalStatus("Network error: " + err.message, "err");
@@ -1385,12 +1616,13 @@
       el.mkpi3Label.textContent = "Total Late Days";
       el.mkpi3Val.textContent = sumLate;
       el.mkpi3Sub.textContent = `Work start: ${workStartTime}`;
+      const holNote = meta.weekdayHolidays > 0 ? ` (excl. ${meta.weekdayHolidays} public holiday${meta.weekdayHolidays === 1 ? "" : "s"})` : "";
       el.mkpi4Label.textContent = "Avg Attendance Rate";
       el.mkpi4Val.textContent = avgRate + "%";
-      el.mkpi4Sub.textContent = `Out of ${workDays} working days`;
+      el.mkpi4Sub.textContent = `Out of ${workDays} working days${holNote}`;
 
-      el.monthlyPrintMeta.textContent = `Monthly Attendance Summary (${meta.label}) • Department: ${dept || "All Departments"} • Working Days: ${workDays} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
-      el.monthlyCountInfo.textContent = `Monthly Summary — ${meta.label} • ${dept || "All Departments"} (${rows.length} staff, ${workDays} working days)`;
+      el.monthlyPrintMeta.textContent = `Monthly Attendance Summary (${meta.label}) • Department: ${dept || "All Departments"} • Working Days: ${workDays}${holNote} • Work Start: ${workStartTime}`;
+      el.monthlyCountInfo.textContent = `Monthly Summary — ${meta.label} • ${dept || "All Departments"} (${rows.length} staff, ${workDays} working days${holNote})`;
       el.monthlyHint.textContent = "Tip: Click any employee row to open & print their individual day-by-day monthly timesheet.";
 
       if (rows.length === 0) {
@@ -1438,11 +1670,14 @@
       let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysAbsent = 0, totalHours = 0;
       const rows = [];
 
+      let monthHolidayCount = 0;
       for (let d = 1; d <= meta.daysInMonth; d++) {
         const dateStr = `${meta.year}-${pad2(meta.month)}-${pad2(d)}`;
         const dow = new Date(meta.year, meta.month - 1, d).getDay();
         const dayName = DAY_NAMES[dow];
         const isWeekend = (dow === 0 || dow === 6);
+        const holiday = getHolidayForDate(dateStr);
+        if (holiday) monthHolidayCount++;
         const isFuture = serverToday && dateStr > serverToday;
         const punches = dMap.get(dateStr) || [];
 
@@ -1451,28 +1686,41 @@
           daysPresent++;
           totalHours += day.hoursNum;
           let status = day.isLate ? "Late" : "On Time";
-          if (isWeekend) status = "Weekend Duty";
+          if (holiday) status = "Holiday Duty";
+          else if (isWeekend) status = "Weekend Duty";
           else if (day.isLate) daysLate++;
           else daysOnTime++;
 
+          const stText = holiday
+            ? (day.stationsText ? `${day.stationsText} • ${holiday.name}` : holiday.name)
+            : (day.stationsText || "—");
+
           rows.push({
-            date: dateStr, dayName, isWeekend,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday,
             firstIn: day.firstIn || "—",
             lastOut: day.lastOut || "—",
             totalHours: day.hoursNum > 0 ? day.hoursNum.toFixed(2) + " h" : "—",
             status,
-            stations: day.stationsText || "—"
+            stations: stText
           });
         } else {
           let status = "Absent";
-          if (isWeekend) status = "Weekend";
-          else if (isFuture) status = "Upcoming";
-          else daysAbsent++;
+          let stationInfo = "—";
+          if (holiday) {
+            status = "Holiday";
+            stationInfo = `${holiday.name} (${holiday.scope})`;
+          } else if (isWeekend) {
+            status = "Weekend";
+          } else if (isFuture) {
+            status = "Upcoming";
+          } else {
+            daysAbsent++;
+          }
 
           rows.push({
-            date: dateStr, dayName, isWeekend,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday,
             firstIn: "—", lastOut: "—", totalHours: "—",
-            status, stations: "—"
+            status, stations: stationInfo
           });
         }
       }
@@ -1493,7 +1741,7 @@
       el.mkpi3Sub.textContent = `After ${workStartTime}`;
       el.mkpi4Label.textContent = "Absent Weekdays";
       el.mkpi4Val.textContent = daysAbsent;
-      el.mkpi4Sub.textContent = "Mon–Fri with no clock-in";
+      el.mkpi4Sub.textContent = monthHolidayCount > 0 ? `Excl. weekends & ${monthHolidayCount} holiday${monthHolidayCount === 1 ? "" : "s"}` : "Excl. weekends & holidays";
 
       el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • Dept: ${emp.department || "General"} • Work Start: ${workStartTime}`;
       el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
@@ -1504,12 +1752,14 @@
         if (r.status === "On Time") cls = "green";
         else if (r.status === "Late") cls = "amber";
         else if (r.status === "Absent") cls = "red";
-        else if (r.status === "Weekend Duty") cls = "blue";
+        else if (r.status === "Holiday") cls = "purple";
+        else if (r.status === "Weekend Duty" || r.status === "Holiday Duty") cls = "blue";
+        const rowCls = r.isHoliday ? "holiday-row" : (r.isWeekend ? "weekend-row" : "");
         const stationTd = compact
-          ? `<td class="col-station">${esc(r.stations)}</td>`
-          : `<td style="font-size:0.8rem;color:#94a3b8;">${esc(r.stations)}</td>`;
+          ? `<td class="col-station" title="${esc(r.stations)}">${esc(r.stations)}</td>`
+          : `<td style="font-size:0.8rem;color:${r.isHoliday ? "#d8b4fe" : "#94a3b8"};">${esc(r.stations)}</td>`;
         return `
-          <tr class="${r.isWeekend ? "weekend-row" : ""}">
+          <tr class="${rowCls}">
             <td class="mono"><strong>${esc(r.date)}</strong></td>
             <td>${esc(r.dayName)}</td>
             <td class="mono">${esc(r.firstIn)}</td>
@@ -1793,6 +2043,186 @@
       }
     }
 
+    // ================= TAB 5: MALAYSIA & SARAWAK PUBLIC HOLIDAYS =================
+    function refreshAllViewsAfterHolidayChange() {
+      computeDailyRows();
+      if (loadedMonthKey) {
+        const meta = getMonthMeta(el.monthlyPicker.value);
+        el.monthlyWorkDays.value = meta.defaultWorkDays;
+        renderMonthlyReport();
+      }
+      renderHolidaysTable();
+    }
+
+    function renderHolidaysTable() {
+      const yr = el.holidayYearFilter.value;
+      const scope = el.holidayScopeFilter.value;
+      const q = el.holidaySearch.value.trim().toLowerCase();
+
+      const filtered = holidays.filter(h => {
+        if (yr && !h.date.startsWith(yr)) return false;
+        if (scope && h.scope !== scope) return false;
+        if (q && !(h.date.includes(q) || h.name.toLowerCase().includes(q) || h.scope.toLowerCase().includes(q) || (h.notes || "").toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      const sarawakCount = filtered.filter(h => h.scope.toLowerCase().includes("sarawak")).length;
+      const fedCount = filtered.filter(h => h.scope.toLowerCase().includes("federal")).length;
+      el.holidaysSummaryInfo.textContent = `Showing ${filtered.length} public holiday${filtered.length === 1 ? "" : "s"}${yr ? " in " + yr : ""} • ${fedCount} Federal, ${sarawakCount} Sarawak`;
+
+      if (filtered.length === 0) {
+        el.holidaysTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:22px;">No holidays found for this filter. Click "Load Year Defaults" or "+ Add Holiday".</td></tr>';
+        return;
+      }
+
+      el.holidaysTbody.innerHTML = filtered.map(h => {
+        const day = getDayName(h.date);
+        const isWknd = (day === "Sat" || day === "Sun");
+        let scopeCls = "purple";
+        if (h.scope === "Federal") scopeCls = "blue";
+        else if (h.scope === "Federal / Sarawak") scopeCls = "orange";
+        else if (h.scope.toLowerCase().includes("kvku") || h.scope.toLowerCase().includes("special")) scopeCls = "teal";
+        return `
+          <tr class="${isWknd ? "weekend-row" : ""}">
+            <td class="mono"><strong>${esc(h.date)}</strong></td>
+            <td>${esc(day)}</td>
+            <td><strong>${esc(h.name)}</strong></td>
+            <td><span class="pill ${scopeCls}">${esc(h.scope)}</span></td>
+            <td style="font-size:0.8rem;color:#94a3b8;">${esc(h.notes || "—")}</td>
+            <td class="no-print">
+              <div class="row-actions">
+                <button class="secondary small btn-edit-hol" data-date="${esc(h.date)}" type="button">Edit</button>
+                <button class="danger small btn-del-hol" data-date="${esc(h.date)}" type="button">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      el.holidaysTbody.querySelectorAll(".btn-edit-hol").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hol = holidays.find(x => x.date === btn.getAttribute("data-date"));
+          if (hol) openHolidayModal(hol);
+        });
+      });
+
+      el.holidaysTbody.querySelectorAll(".btn-del-hol").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const hol = holidays.find(x => x.date === btn.getAttribute("data-date"));
+          if (hol) openDeleteHolidayModal(hol);
+        });
+      });
+    }
+
+    function openHolidayModal(hol = null) {
+      editingHolidayOrigDate = hol ? hol.date : "";
+      el.holidayModalTitle.textContent = hol ? "Edit Public Holiday" : "Add Public Holiday";
+      el.holDate.value = hol ? hol.date : (el.dailyDate.value || serverToday || "");
+      el.holName.value = hol ? hol.name : "";
+      const scopeVal = hol ? hol.scope : "Sarawak";
+      const validScopes = Array.from(el.holScope.options).map(o => o.value);
+      el.holScope.value = validScopes.includes(scopeVal) ? scopeVal : "Sarawak";
+      el.holNotes.value = hol ? (hol.notes || "") : "";
+      setBoxStatus(el.holidayModalStatus, "");
+      el.saveHolidayBtn.disabled = false;
+      el.holidayModal.classList.add("open");
+      el.holName.focus();
+    }
+
+    function closeHolidayModal() {
+      editingHolidayOrigDate = "";
+      el.holidayModal.classList.remove("open");
+    }
+
+    async function submitHoliday() {
+      const date = el.holDate.value.trim();
+      const name = el.holName.value.trim();
+      const scope = el.holScope.value;
+      const notes = el.holNotes.value.trim();
+
+      if (!date) { setBoxStatus(el.holidayModalStatus, "Please select a Date.", "err"); return; }
+      if (!name) { setBoxStatus(el.holidayModalStatus, "Holiday Name is required.", "err"); return; }
+
+      el.saveHolidayBtn.disabled = true;
+      setBoxStatus(el.holidayModalStatus, editingHolidayOrigDate ? "Updating holiday..." : "Adding holiday...");
+
+      try {
+        const payload = editingHolidayOrigDate
+          ? { type: "admin_edit_holiday", originalDate: editingHolidayOrigDate, date, name, scope, notes }
+          : { type: "admin_add_holiday", date, name, scope, notes };
+        const json = await postAdminAction(payload);
+        if (!json.ok) {
+          setBoxStatus(el.holidayModalStatus, json.error || "Failed to save holiday", "err");
+          el.saveHolidayBtn.disabled = false;
+          return;
+        }
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        refreshAllViewsAfterHolidayChange();
+        closeHolidayModal();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.holidayModalStatus, "Network error: " + err.message, "err");
+        el.saveHolidayBtn.disabled = false;
+      }
+    }
+
+    function openDeleteHolidayModal(hol) {
+      pendingDeleteHoliday = hol;
+      el.delHolName.textContent = hol.name;
+      el.delHolDate.textContent = hol.date;
+      setBoxStatus(el.deleteHolidayStatus, "");
+      el.confirmDeleteHolidayBtn.disabled = false;
+      el.deleteHolidayModal.classList.add("open");
+    }
+
+    function closeDeleteHolidayModal() {
+      pendingDeleteHoliday = null;
+      el.deleteHolidayModal.classList.remove("open");
+    }
+
+    async function submitDeleteHoliday() {
+      if (!pendingDeleteHoliday) return;
+      const target = pendingDeleteHoliday;
+      el.confirmDeleteHolidayBtn.disabled = true;
+      setBoxStatus(el.deleteHolidayStatus, "Removing holiday...");
+      try {
+        const json = await postAdminAction({ type: "admin_delete_holiday", date: target.date });
+        if (!json.ok) {
+          setBoxStatus(el.deleteHolidayStatus, json.error || "Failed to remove holiday", "err");
+          el.confirmDeleteHolidayBtn.disabled = false;
+          return;
+        }
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        refreshAllViewsAfterHolidayChange();
+        closeDeleteHolidayModal();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.deleteHolidayStatus, "Network error: " + err.message, "err");
+        el.confirmDeleteHolidayBtn.disabled = false;
+      }
+    }
+
+    async function seedYearHolidays() {
+      const yr = Number(el.holidayYearFilter.value) || Number((serverToday || "2027").slice(0, 4));
+      el.seedHolidaysBtn.disabled = true;
+      setPortalStatus(`Loading Malaysia Federal & Sarawak public holidays for ${yr}...`);
+      try {
+        const json = await postAdminAction({ type: "admin_seed_holidays", year: yr });
+        if (!json.ok) {
+          setPortalStatus(json.error || "Failed to load default holidays", "err");
+        } else {
+          if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+          el.holidayYearFilter.value = String(yr);
+          refreshAllViewsAfterHolidayChange();
+          setPortalStatus(json.message, "ok");
+        }
+      } catch (err) {
+        setPortalStatus("Network error: " + err.message, "err");
+      } finally {
+        el.seedHolidaysBtn.disabled = false;
+      }
+    }
+
     function downloadCSV(filename, headers, rows) {
       const csvCell = (val) => `"${String(val == null ? "" : val).replace(/"/g, '""')}"`;
       const lines = [headers.map(csvCell).join(",")].concat(rows.map(r => r.map(csvCell).join(",")));
@@ -1813,6 +2243,7 @@
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
         stations = json.stations || [];
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         dailyLogs = json.logs || [];
 
         if (!el.dailyDate.value) el.dailyDate.value = json.from || serverToday;
@@ -1827,6 +2258,7 @@
         computeDailyRows();
         renderLogsTable();
         renderStaffTable();
+        renderHolidaysTable();
         setPortalStatus("");
         return true;
       } catch (err) {
@@ -1879,6 +2311,7 @@
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
         stations = json.stations || [];
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         dailyLogs = json.logs || [];
         rangeLogs = dailyLogs.slice();
 
@@ -1891,6 +2324,7 @@
         computeDailyRows();
         renderLogsTable();
         renderStaffTable();
+        renderHolidaysTable();
 
         el.loginCard.classList.add("hidden");
         el.portalWrap.classList.remove("hidden");
@@ -2082,6 +2516,22 @@
         currentFilteredLogs.map(l => [l.date, l.time, l.employeeId, l.fullName, l.stationId, l.stationName, l.action, l.source, l.matchDistance, l.gpsDistance, l.notes])
       );
     });
+
+    // Holiday management listeners
+    el.holidayYearFilter.addEventListener("change", renderHolidaysTable);
+    el.holidayScopeFilter.addEventListener("change", renderHolidaysTable);
+    el.holidaySearch.addEventListener("input", renderHolidaysTable);
+    el.seedHolidaysBtn.addEventListener("click", seedYearHolidays);
+    el.openAddHolidayBtn.addEventListener("click", () => openHolidayModal(null));
+    el.closeHolidayModalBtn.addEventListener("click", closeHolidayModal);
+    el.cancelHolidayModalBtn.addEventListener("click", closeHolidayModal);
+    el.holidayModal.addEventListener("click", (e) => { if (e.target === el.holidayModal) closeHolidayModal(); });
+    el.saveHolidayBtn.addEventListener("click", submitHoliday);
+
+    el.closeDeleteHolidayBtn.addEventListener("click", closeDeleteHolidayModal);
+    el.cancelDeleteHolidayBtn.addEventListener("click", closeDeleteHolidayModal);
+    el.deleteHolidayModal.addEventListener("click", (e) => { if (e.target === el.deleteHolidayModal) closeDeleteHolidayModal(); });
+    el.confirmDeleteHolidayBtn.addEventListener("click", submitDeleteHoliday);
 
     if (adminKey) {
       el.adminSecret.value = adminKey;

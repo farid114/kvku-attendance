@@ -155,7 +155,15 @@
     .pill.red { background: rgba(239,68,68,0.2); color: #fca5a5; }
     .pill.blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
     .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
+    .pill.purple { background: rgba(168,85,247,0.22); color: #d8b4fe; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+    .holiday-banner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 13px 16px; border-radius: 12px;
+      background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.5);
+      color: #e9d5ff; font-size: 0.92rem;
+    }
+    .holiday-banner strong { color: #f5d0fe; }
 
     /* Staff Status Table Section */
     .filter-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
@@ -241,6 +249,7 @@
       </div>
 
       <div class="status err hidden" id="dashError"></div>
+      <div class="holiday-banner hidden" id="dashHolidayBanner"></div>
 
       <!-- KPI Cards -->
       <section class="kpi-grid">
@@ -273,9 +282,9 @@
         </div>
 
         <div class="kpi k-red" data-jump="absent">
-          <span class="label">Not Clocked In</span>
+          <span class="label" id="kpiAbsentLabel">Not Clocked In</span>
           <span class="val" id="kpiAbsent">0</span>
-          <span class="sub">Click to view list</span>
+          <span class="sub" id="kpiAbsentSub">Click to view list</span>
         </div>
       </section>
 
@@ -355,6 +364,8 @@
     let workStartTime = "08:00:00";
     let serverToday = "";
     let employees = [];
+    let holidays = [];
+    let holidayMap = new Map();
     let logs = [];
     let staffRows = [];
     let activeFilter = "all";
@@ -369,6 +380,7 @@
       loginStatus: document.getElementById("loginStatus"),
       dashWrap: document.getElementById("dashWrap"),
       dashError: document.getElementById("dashError"),
+      dashHolidayBanner: document.getElementById("dashHolidayBanner"),
 
       livePill: document.getElementById("livePill"),
       liveLabel: document.getElementById("liveLabel"),
@@ -391,6 +403,8 @@
       kpiOnTimePct: document.getElementById("kpiOnTimePct"),
       kpiLate: document.getElementById("kpiLate"),
       kpiAbsent: document.getElementById("kpiAbsent"),
+      kpiAbsentLabel: document.getElementById("kpiAbsentLabel"),
+      kpiAbsentSub: document.getElementById("kpiAbsentSub"),
 
       deptList: document.getElementById("deptList"),
       feedList: document.getElementById("feedList"),
@@ -465,7 +479,24 @@
       }
     }
 
+    function setHolidays(list) {
+      holidays = Array.isArray(list) ? list : [];
+      holidayMap = new Map();
+      for (const h of holidays) {
+        if (h && h.date) holidayMap.set(h.date, h);
+      }
+    }
+
     function processData() {
+      const activeDate = el.viewDate.value || serverToday;
+      const holiday = holidayMap.get(activeDate) || null;
+      if (holiday) {
+        el.dashHolidayBanner.innerHTML = `<div><strong>PUBLIC HOLIDAY (${esc(holiday.scope.toUpperCase())}) — ${esc(holiday.name)}</strong>${holiday.notes ? " • " + esc(holiday.notes) : ""}</div><span class="pill purple">Non-Working Day</span>`;
+        el.dashHolidayBanner.classList.remove("hidden");
+      } else {
+        el.dashHolidayBanner.classList.add("hidden");
+      }
+
       const empById = new Map();
       const activeStaff = employees.filter(e => String(e.status || "").toLowerCase() === "active");
       for (const e of activeStaff) empById.set(e.id, e);
@@ -494,11 +525,15 @@
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
 
-        let status = "Absent";
-        let presence = "Not In";
+        let status = holiday ? "Holiday" : "Absent";
+        let presence = holiday ? "Holiday" : "Not In";
         if (firstIn) {
           present++;
-          if (firstIn > workStartTime) {
+          if (holiday) {
+            status = "Holiday Duty";
+            onTime++;
+            ds.onTime++;
+          } else if (firstIn > workStartTime) {
             status = "Late";
             late++;
             ds.late++;
@@ -513,7 +548,7 @@
           } else {
             presence = "Clocked Out";
           }
-        } else {
+        } else if (!holiday) {
           absent++;
           ds.absent++;
         }
@@ -538,16 +573,18 @@
       const rate = total > 0 ? Math.round((present / total) * 100) : 0;
       const onTimePct = present > 0 ? Math.round((onTime / present) * 100) : 0;
 
-      el.kpiRate.textContent = rate + "%";
-      el.kpiRateSub.textContent = `${present} of ${total} active staff`;
+      el.kpiRate.textContent = holiday ? "Holiday" : (rate + "%");
+      el.kpiRateSub.textContent = holiday ? `${present} on holiday duty` : `${present} of ${total} active staff`;
       el.rateBarFill.style.width = rate + "%";
-      el.kpiWorkStart.textContent = "Work Start: " + workStartTime;
+      el.kpiWorkStart.textContent = holiday ? holiday.name : ("Work Start: " + workStartTime);
       el.kpiPresent.textContent = present;
       el.kpiInBuilding.textContent = `${onSiteNow} currently on-site`;
       el.kpiOnTime.textContent = onTime;
-      el.kpiOnTimePct.textContent = `${onTimePct}% of present`;
+      el.kpiOnTimePct.textContent = holiday ? "Holiday duty staff" : `${onTimePct}% of present`;
       el.kpiLate.textContent = late;
       el.kpiAbsent.textContent = absent;
+      el.kpiAbsentLabel.textContent = holiday ? "Absent (Holiday)" : "Not Clocked In";
+      el.kpiAbsentSub.textContent = holiday ? "Non-working holiday" : "Click to view list";
 
       // Populate department filter dropdown
       const depts = Array.from(deptStats.keys()).sort();
@@ -656,8 +693,12 @@
       }
 
       el.staffTbody.innerHTML = filtered.map(r => {
-        const presCls = r.presence === "On-Site" ? "green" : (r.presence === "Clocked Out" ? "blue" : "gray");
-        const stCls = r.status === "On Time" ? "green" : (r.status === "Late" ? "amber" : "red");
+        const presCls = r.presence === "On-Site" ? "green" : (r.presence === "Clocked Out" ? "blue" : (r.presence === "Holiday" ? "purple" : "gray"));
+        let stCls = "red";
+        if (r.status === "On Time") stCls = "green";
+        else if (r.status === "Late") stCls = "amber";
+        else if (r.status === "Holiday") stCls = "purple";
+        else if (r.status === "Holiday Duty") stCls = "blue";
         return `
           <tr>
             <td class="mono"><strong>${esc(r.id)}</strong></td>
@@ -689,6 +730,7 @@
         if (!el.viewDate.value && serverToday) el.viewDate.value = serverToday;
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         logs = json.logs || [];
         processData();
         updateLivePill();
@@ -728,6 +770,7 @@
         el.viewDate.value = serverToday;
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
+        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         logs = json.logs || [];
         seenLogKeys.clear();
         firstLoadDone = false;
