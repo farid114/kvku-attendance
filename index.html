@@ -14,8 +14,16 @@
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .wrap { max-width: 520px; width: 100%; }
-    h1 { font-size: 1.8rem; margin-bottom: 6px; }
-    p.sub { color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; }
+    .logo-header {
+      display: flex; justify-content: center; margin-bottom: 18px;
+    }
+    .logo-badge {
+      background: #f8fafc; padding: 8px 18px; border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center;
+    }
+    .logo-badge img { height: 50px; width: auto; max-width: 100%; display: block; object-fit: contain; }
+    h1 { font-size: 1.75rem; margin-bottom: 6px; text-align: center; }
+    p.sub { color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; text-align: center; }
     .cards { display: flex; flex-direction: column; gap: 14px; }
     a.card {
       display: block; text-decoration: none; color: inherit;
@@ -37,6 +45,11 @@
 </head>
 <body>
   <div class="wrap">
+    <div class="logo-header">
+      <div class="logo-badge">
+        <img src="logo-kv.png" alt="Kolej Vokasional Kuching" />
+      </div>
+    </div>
     <h1>KVKU Attendance System</h1>
     <p class="sub">Select the interface for this device.</p>
     <div class="cards">
@@ -50,10 +63,10 @@
         <h2>Station Webcam Kiosk</h2>
         <p>Full-screen shared terminal for old PCs with 1-to-1 face verification, head-turn liveness check, and offline queueing.</p>
       </a>
-      <a class="card" href="enroll.html">
+      <a class="card" href="admin.html">
         <span class="pill p-amber">HR / Admin Only</span>
-        <h2>Employee Face Enrollment</h2>
-        <p>Capture 3 face snapshots per employee and save non-reversible face math vectors to Google Sheets.</p>
+        <h2>HR / Admin Portal</h2>
+        <p>Review daily attendance reports, filter punch logs, export CSV reports, and manage employee face enrollment.</p>
       </a>
     </div>
   </div>

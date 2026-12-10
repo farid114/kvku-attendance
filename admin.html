@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVKU HR / Admin Portal</title>
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
+      --green: #16a34a; --amber: #d97706; --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .logo-header { display: flex; justify-content: center; }
+    .logo-badge {
+      background: #f8fafc; padding: 8px 18px; border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center;
+    }
+    .logo-badge img { height: 48px; width: auto; max-width: 100%; display: block; object-fit: contain; }
+    .title-bar { text-align: center; }
+    .title-bar h1 { font-size: 1.55rem; margin-bottom: 4px; }
+    .title-bar p { color: var(--muted); font-size: 0.9rem; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .login-card { max-width: 460px; width: 100%; margin: 10px auto; display: flex; flex-direction: column; gap: 12px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.92rem;
+    }
+    input[type="date"] { color-scheme: dark; }
+    button, a.btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 16px; border-radius: 8px; border: none; font-weight: 700;
+      font-size: 0.88rem; cursor: pointer; background: var(--primary); color: #fff; text-decoration: none;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary, a.btn.secondary { background: #334155; color: var(--text); }
+    button.secondary:hover, a.btn.secondary:hover { background: #475569; }
+    button.green { background: var(--green); }
+    button.danger { background: rgba(220,38,38,0.2); border: 1px solid #991b1b; color: #fca5a5; }
+    button.small, a.btn.small { padding: 6px 11px; font-size: 0.78rem; }
+    .status {
+      padding: 11px 13px; border-radius: 8px; background: #0f172a;
+      border: 1px solid var(--border); font-size: 0.88rem;
+    }
+    .status.ok { border-color: #22c55e; color: #86efac; }
+    .status.err { border-color: #ef4444; color: #fca5a5; }
+    .hidden { display: none !important; }
+
+    /* Top Nav Bar */
+    .portal-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: #0f172a; color: var(--muted); border: 1px solid var(--border);
+      padding: 9px 15px; border-radius: 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    @media (max-width: 780px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .kpi .label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi .val { font-size: 1.9rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 0.78rem; color: var(--muted); }
+    .kpi.k-blue .val { color: #60a5fa; }
+    .kpi.k-green .val { color: #4ade80; }
+    .kpi.k-amber .val { color: #fbbf24; }
+    .kpi.k-red .val { color: #f87171; }
+
+    /* Filter Toolbar */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px;
+    }
+    .toolbar .f { flex: 1; min-width: 145px; }
+    .toolbar .f.grow { flex: 1.6; min-width: 200px; }
+    .toolbar .f-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Data Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    thead th {
+      background: #0f172a; color: var(--muted); text-align: left;
+      padding: 11px 12px; font-weight: 700; font-size: 0.78rem;
+      text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 10px 12px; border-bottom: 1px solid rgba(51,65,85,0.65); vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(59,130,246,0.07); }
+    tbody tr.clickable { cursor: pointer; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.84rem; }
+
+    /* Pills */
+    .pill {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+    }
+    .pill.green { background: rgba(34,197,94,0.18); color: #86efac; }
+    .pill.amber { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .pill.red { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .pill.blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
+    .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
+    .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
+
+    .meta-line {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 0.82rem; color: var(--muted);
+    }
+
+    /* Employee Detail Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.82);
+      display: none; align-items: center; justify-content: center; z-index: 60; padding: 18px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; max-width: 640px; width: 100%; max-height: 85vh; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+    .print-only { display: none; }
+    @media print {
+      body { background: #fff; color: #000; padding: 10px; }
+      .no-print, .portal-nav, .toolbar, .modal-bg { display: none !important; }
+      .print-only { display: block; margin-bottom: 10px; font-size: 0.9rem; color: #333; text-align: center; }
+      .logo-badge { box-shadow: none; padding: 0; }
+      .card, .kpi { background: #fff; border: 1px solid #ccc; color: #000; }
+      .kpi .val, .kpi .label, .kpi .sub, .title-bar p { color: #000; }
+      .table-wrap { border: 1px solid #999; }
+      thead th { background: #eee; color: #000; border-bottom: 1px solid #999; }
+      tbody td { border-bottom: 1px solid #ddd; color: #000; }
+      .pill { border: 1px solid #666; background: none !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="logo-header">
+      <div class="logo-badge">
+        <img src="logo-kv.png" alt="Kolej Vokasional Kuching" />
+      </div>
+    </div>
+
+    <div class="title-bar">
+      <h1>HR / Admin Attendance Portal</h1>
+      <p>Kolej Vokasional Kuching — Attendance Review &amp; Staff Face Enrollment</p>
+    </div>
+
+    <!-- Step 1: Admin Sign-In -->
+    <section class="card login-card" id="loginCard">
+      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports and manage face enrollment without accessing the database backend.</p>
+      <div>
+        <label for="adminSecret">Admin Secret</label>
+        <input id="adminSecret" type="password" placeholder="Enter Admin Secret" autocomplete="current-password" />
+      </div>
+      <button id="loginBtn" type="button">Sign In to Admin Portal</button>
+      <div style="text-align:center;">
+        <a href="index.html" style="color:#94a3b8;font-size:0.84rem;">← Back to Home Menu</a>
+      </div>
+      <div class="status hidden" id="loginStatus"></div>
+    </section>
+
+    <!-- Step 2: Main Admin Portal -->
+    <div id="portalWrap" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <nav class="portal-nav no-print">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="daily" type="button">Daily Summary</button>
+          <button class="tab-btn" data-tab="logs" type="button">Attendance Logs</button>
+          <button class="tab-btn" data-tab="staff" type="button">Staff &amp; Enrollment</button>
+        </div>
+        <div class="nav-actions">
+          <a class="btn green" href="enroll.html">Face Enrollment</a>
+          <button class="secondary" id="refreshBtn" type="button">Refresh</button>
+          <button class="danger" id="logoutBtn" type="button">Sign Out</button>
+        </div>
+      </nav>
+
+      <div class="status hidden no-print" id="portalStatus"></div>
+
+      <!-- TAB 1: DAILY ATTENDANCE SUMMARY -->
+      <section id="tab-daily" class="tab-panel" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="print-only" id="printMeta"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi k-blue">
+            <span class="label">Active Staff</span>
+            <span class="val" id="kpiActive">0</span>
+            <span class="sub" id="kpiWorkStart">Work Start: 08:00:00</span>
+          </div>
+          <div class="kpi k-green">
+            <span class="label">Present</span>
+            <span class="val" id="kpiPresent">0</span>
+            <span class="sub" id="kpiOnTime">0 on time</span>
+          </div>
+          <div class="kpi k-amber">
+            <span class="label">Late</span>
+            <span class="val" id="kpiLate">0</span>
+            <span class="sub">After work start time</span>
+          </div>
+          <div class="kpi k-red">
+            <span class="label">Absent</span>
+            <span class="val" id="kpiAbsent">0</span>
+            <span class="sub">No clock-in recorded</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="dailyDate">Report Date</label>
+              <input id="dailyDate" type="date" />
+            </div>
+            <div class="f">
+              <label for="dailyDept">Department</label>
+              <select id="dailyDept"><option value="">All Departments</option></select>
+            </div>
+            <div class="f">
+              <label for="dailyStatus">Attendance Status</label>
+              <select id="dailyStatus">
+                <option value="">All Statuses</option>
+                <option value="Present">Present (All)</option>
+                <option value="On Time">On Time</option>
+                <option value="Late">Late</option>
+                <option value="Absent">Absent</option>
+              </select>
+            </div>
+            <div class="f grow">
+              <label for="dailySearch">Search Staff</label>
+              <input id="dailySearch" type="text" placeholder="Search by ID or full name..." />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="exportDailyBtn" type="button">Export CSV</button>
+              <button class="secondary" id="printDailyBtn" type="button">Print</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="dailyCountInfo">Showing 0 employees</span>
+            <span class="no-print">Tip: Click any employee row to view their punches for this day.</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Full Name</th>
+                  <th>Department</th>
+                  <th>First Clock-In</th>
+                  <th>Last Clock-Out</th>
+                  <th>Total Hours</th>
+                  <th>Status</th>
+                  <th>Punches</th>
+                </tr>
+              </thead>
+              <tbody id="dailyTbody">
+                <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px;">Loading attendance data...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ATTENDANCE PUNCH LOGS -->
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="logFrom">From Date</label>
+              <input id="logFrom" type="date" />
+            </div>
+            <div class="f">
+              <label for="logTo">To Date</label>
+              <input id="logTo" type="date" />
+            </div>
+            <div class="f" style="flex:0 0 auto;min-width:auto;">
+              <label>&nbsp;</label>
+              <button id="loadRangeBtn" type="button">Load Range</button>
+            </div>
+            <div class="f">
+              <label for="logStation">Station</label>
+              <select id="logStation"><option value="">All Stations</option></select>
+            </div>
+            <div class="f">
+              <label for="logSource">Source</label>
+              <select id="logSource">
+                <option value="">All Sources</option>
+                <option value="KIOSK">Kiosk PC</option>
+                <option value="KIOSK_OFFLINE">Kiosk Offline</option>
+                <option value="MOBILE_GPS">Mobile GPS</option>
+              </select>
+            </div>
+            <div class="f grow">
+              <label for="logSearch">Search Employee</label>
+              <input id="logSearch" type="text" placeholder="Search by ID, name, or notes..." />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="exportLogsBtn" type="button">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="logsCountInfo">Showing 0 punch records</span>
+            <span id="logsRangeInfo"></span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Employee ID</th>
+                  <th>Full Name</th>
+                  <th>Station</th>
+                  <th>Action</th>
+                  <th>Source</th>
+                  <th>GPS (m)</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody id="logsTbody">
+                <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">No records loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: STAFF & FACE ENROLLMENT -->
+      <section id="tab-staff" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="staffEnrollFilter">Face Enrollment</label>
+              <select id="staffEnrollFilter">
+                <option value="">All Staff</option>
+                <option value="enrolled">Enrolled</option>
+                <option value="not_enrolled">Not Enrolled</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="staffDeptFilter">Department</label>
+              <select id="staffDeptFilter"><option value="">All Departments</option></select>
+            </div>
+            <div class="f grow">
+              <label for="staffSearch">Search Staff</label>
+              <input id="staffSearch" type="text" placeholder="Search by ID, name, or department..." />
+            </div>
+            <div class="f-btns">
+              <a class="btn green" href="enroll.html">Open Face Enrollment Tool →</a>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="staffSummaryInfo">0 staff loaded</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Full Name</th>
+                  <th>Department</th>
+                  <th>Account</th>
+                  <th>Face Status</th>
+                  <th class="no-print">Action</th>
+                </tr>
+              </thead>
+              <tbody id="staffTbody">
+                <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No staff loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Employee Daily Punch Detail Modal -->
+  <div class="modal-bg" id="detailModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle" style="font-size:1.15rem;">Employee Punches</h2>
+          <div id="modalSub" style="font-size:0.84rem;color:#94a3b8;margin-top:2px;"></div>
+        </div>
+        <button class="secondary small" id="closeModalBtn" type="button">Close</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Action</th>
+              <th>Station</th>
+              <th>Source</th>
+              <th>GPS (m)</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="modalTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHARED = window.ATTENDANCE_CONFIG || {};
+    const SCRIPT_URL = SHARED.SCRIPT_URL || "";
+
+    let adminKey = sessionStorage.getItem("kvku_admin_secret") || "";
+    let activeTab = "daily";
+    let workStartTime = "08:00:00";
+    let employees = [];
+    let stations = [];
+    let dailyLogs = [];
+    let rangeLogs = [];
+    let currentDailyRows = [];
+    let currentFilteredLogs = [];
+    let serverToday = "";
+
+    const el = {
+      loginCard: document.getElementById("loginCard"),
+      adminSecret: document.getElementById("adminSecret"),
+      loginBtn: document.getElementById("loginBtn"),
+      loginStatus: document.getElementById("loginStatus"),
+      portalWrap: document.getElementById("portalWrap"),
+      portalStatus: document.getElementById("portalStatus"),
+      refreshBtn: document.getElementById("refreshBtn"),
+      logoutBtn: document.getElementById("logoutBtn"),
+      printMeta: document.getElementById("printMeta"),
+
+      kpiActive: document.getElementById("kpiActive"),
+      kpiWorkStart: document.getElementById("kpiWorkStart"),
+      kpiPresent: document.getElementById("kpiPresent"),
+      kpiOnTime: document.getElementById("kpiOnTime"),
+      kpiLate: document.getElementById("kpiLate"),
+      kpiAbsent: document.getElementById("kpiAbsent"),
+
+      dailyDate: document.getElementById("dailyDate"),
+      dailyDept: document.getElementById("dailyDept"),
+      dailyStatus: document.getElementById("dailyStatus"),
+      dailySearch: document.getElementById("dailySearch"),
+      dailyCountInfo: document.getElementById("dailyCountInfo"),
+      dailyTbody: document.getElementById("dailyTbody"),
+      exportDailyBtn: document.getElementById("exportDailyBtn"),
+      printDailyBtn: document.getElementById("printDailyBtn"),
+
+      logFrom: document.getElementById("logFrom"),
+      logTo: document.getElementById("logTo"),
+      loadRangeBtn: document.getElementById("loadRangeBtn"),
+      logStation: document.getElementById("logStation"),
+      logSource: document.getElementById("logSource"),
+      logSearch: document.getElementById("logSearch"),
+      logsCountInfo: document.getElementById("logsCountInfo"),
+      logsRangeInfo: document.getElementById("logsRangeInfo"),
+      logsTbody: document.getElementById("logsTbody"),
+      exportLogsBtn: document.getElementById("exportLogsBtn"),
+
+      staffEnrollFilter: document.getElementById("staffEnrollFilter"),
+      staffDeptFilter: document.getElementById("staffDeptFilter"),
+      staffSearch: document.getElementById("staffSearch"),
+      staffSummaryInfo: document.getElementById("staffSummaryInfo"),
+      staffTbody: document.getElementById("staffTbody"),
+
+      detailModal: document.getElementById("detailModal"),
+      modalTitle: document.getElementById("modalTitle"),
+      modalSub: document.getElementById("modalSub"),
+      modalTbody: document.getElementById("modalTbody"),
+      closeModalBtn: document.getElementById("closeModalBtn")
+    };
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setLoginStatus(msg, cls = "") {
+      el.loginStatus.textContent = msg;
+      el.loginStatus.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function setPortalStatus(msg, cls = "") {
+      if (!msg) { el.portalStatus.className = "status hidden no-print"; return; }
+      el.portalStatus.textContent = msg;
+      el.portalStatus.className = "status no-print" + (cls ? " " + cls : "");
+    }
+
+    async function fetchAdminReport(fromDate, toDate) {
+      let url = SCRIPT_URL + "?action=admin_report&adminKey=" + encodeURIComponent(adminKey);
+      if (fromDate) url += "&from=" + encodeURIComponent(fromDate);
+      if (toDate) url += "&to=" + encodeURIComponent(toDate);
+      const res = await fetch(url, { redirect: "follow" });
+      return await res.json();
+    }
+
+    function populateFilters() {
+      const depts = Array.from(new Set(employees.map(e => e.department).filter(Boolean))).sort();
+      const buildDeptOptions = (sel) => {
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">All Departments</option>' +
+          depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join("");
+        if (depts.includes(prev)) sel.value = prev;
+      };
+      buildDeptOptions(el.dailyDept);
+      buildDeptOptions(el.staffDeptFilter);
+
+      const prevSt = el.logStation.value;
+      el.logStation.innerHTML = '<option value="">All Stations</option>' +
+        stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join("");
+      if (stations.some(s => s.id === prevSt)) el.logStation.value = prevSt;
+    }
+
+    function parseTimeToSeconds(hms) {
+      const parts = String(hms || "").split(":").map(Number);
+      if (parts.length < 2 || parts.some(isNaN)) return null;
+      return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+    }
+
+    function computeDailyRows() {
+      const byEmp = new Map();
+      for (const log of dailyLogs) {
+        if (!byEmp.has(log.employeeId)) byEmp.set(log.employeeId, []);
+        byEmp.get(log.employeeId).push(log);
+      }
+
+      const activeEmployees = employees.filter(e => String(e.status || "").toLowerCase() === "active");
+      const rows = [];
+      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0;
+
+      for (const emp of activeEmployees) {
+        const punches = (byEmp.get(emp.id) || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+        const inPunches = punches.filter(p => p.action === "IN");
+        const outPunches = punches.filter(p => p.action === "OUT");
+
+        const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
+        const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
+
+        let totalHours = "";
+        if (firstIn && lastOut) {
+          const s1 = parseTimeToSeconds(firstIn);
+          const s2 = parseTimeToSeconds(lastOut);
+          if (s1 !== null && s2 !== null && s2 >= s1) {
+            totalHours = ((s2 - s1) / 3600).toFixed(2) + " h";
+          }
+        }
+
+        let status = "Absent";
+        if (firstIn) {
+          presentCount++;
+          if (firstIn > workStartTime) {
+            status = "Late";
+            lateCount++;
+          } else {
+            status = "On Time";
+            onTimeCount++;
+          }
+        } else {
+          absentCount++;
+        }
+
+        rows.push({
+          id: emp.id,
+          name: emp.name,
+          department: emp.department || "-",
+          firstIn,
+          lastOut,
+          totalHours,
+          status,
+          punchCount: punches.length,
+          punches
+        });
+      }
+
+      el.kpiActive.textContent = activeEmployees.length;
+      el.kpiWorkStart.textContent = "Work Start: " + workStartTime;
+      el.kpiPresent.textContent = presentCount;
+      el.kpiOnTime.textContent = onTimeCount + " on time";
+      el.kpiLate.textContent = lateCount;
+      el.kpiAbsent.textContent = absentCount;
+
+      currentDailyRows = rows;
+      renderDailyTable();
+    }
+
+    function renderDailyTable() {
+      const dept = el.dailyDept.value;
+      const st = el.dailyStatus.value;
+      const q = el.dailySearch.value.trim().toLowerCase();
+
+      const filtered = currentDailyRows.filter(r => {
+        if (dept && r.department !== dept) return false;
+        if (st === "Present" && r.status === "Absent") return false;
+        if (st && st !== "Present" && r.status !== st) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value})`;
+      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value} • Work Start: ${workStartTime} • Generated: ${new Date().toLocaleString()}`;
+
+      if (filtered.length === 0) {
+        el.dailyTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        return;
+      }
+
+      el.dailyTbody.innerHTML = filtered.map(r => {
+        const badgeCls = r.status === "On Time" ? "green" : (r.status === "Late" ? "amber" : "red");
+        return `
+          <tr class="clickable" data-emp="${esc(r.id)}">
+            <td class="mono"><strong>${esc(r.id)}</strong></td>
+            <td>${esc(r.name)}</td>
+            <td>${esc(r.department)}</td>
+            <td class="mono">${esc(r.firstIn || "—")}</td>
+            <td class="mono">${esc(r.lastOut || "—")}</td>
+            <td class="mono">${esc(r.totalHours || "—")}</td>
+            <td><span class="pill ${badgeCls}">${esc(r.status)}</span></td>
+            <td class="mono">${r.punchCount}</td>
+          </tr>
+        `;
+      }).join("");
+
+      el.dailyTbody.querySelectorAll("tr[data-emp]").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const empId = tr.getAttribute("data-emp");
+          const row = currentDailyRows.find(x => x.id === empId);
+          if (row) openEmployeeModal(row);
+        });
+      });
+    }
+
+    function openEmployeeModal(row) {
+      el.modalTitle.textContent = `${row.name} (${row.id})`;
+      el.modalSub.textContent = `${row.department} • Date: ${el.dailyDate.value} • Status: ${row.status}`;
+      if (row.punches.length === 0) {
+        el.modalTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No punches recorded on this date.</td></tr>';
+      } else {
+        el.modalTbody.innerHTML = row.punches.map(p => `
+          <tr>
+            <td class="mono">${esc(p.time)}</td>
+            <td><span class="pill ${p.action === "IN" ? "green" : "orange"}">${esc(p.action)}</span></td>
+            <td>${esc(p.stationName)}</td>
+            <td><span class="pill ${p.source === "MOBILE_GPS" ? "blue" : "gray"}">${esc(p.source)}</span></td>
+            <td class="mono">${esc(p.gpsDistance || "—")}</td>
+            <td style="font-size:0.8rem;color:#94a3b8;">${esc(p.notes || "—")}</td>
+          </tr>
+        `).join("");
+      }
+      el.detailModal.classList.add("open");
+    }
+
+    function renderLogsTable() {
+      const stationId = el.logStation.value;
+      const source = el.logSource.value;
+      const q = el.logSearch.value.trim().toLowerCase();
+
+      const filtered = rangeLogs
+        .filter(l => {
+          if (stationId && l.stationId !== stationId) return false;
+          if (source && l.source !== source) return false;
+          if (q && !(
+            l.employeeId.toLowerCase().includes(q) ||
+            l.fullName.toLowerCase().includes(q) ||
+            l.stationName.toLowerCase().includes(q) ||
+            l.notes.toLowerCase().includes(q)
+          )) return false;
+          return true;
+        })
+        .slice()
+        .reverse(); // Most recent first
+
+      currentFilteredLogs = filtered;
+      el.logsCountInfo.textContent = `Showing ${filtered.length} punch record${filtered.length === 1 ? "" : "s"}`;
+      el.logsRangeInfo.textContent = `Date Range: ${el.logFrom.value} to ${el.logTo.value}`;
+
+      if (filtered.length === 0) {
+        el.logsTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No attendance punches found for the selected filters.</td></tr>';
+        return;
+      }
+
+      el.logsTbody.innerHTML = filtered.map(l => `
+        <tr>
+          <td class="mono">${esc(l.date)}</td>
+          <td class="mono">${esc(l.time)}</td>
+          <td class="mono"><strong>${esc(l.employeeId)}</strong></td>
+          <td>${esc(l.fullName)}</td>
+          <td>${esc(l.stationName)}</td>
+          <td><span class="pill ${l.action === "IN" ? "green" : "orange"}">${esc(l.action)}</span></td>
+          <td><span class="pill ${l.source === "MOBILE_GPS" ? "blue" : (l.source === "KIOSK_OFFLINE" ? "amber" : "gray")}">${esc(l.source)}</span></td>
+          <td class="mono">${esc(l.gpsDistance || "—")}</td>
+          <td style="font-size:0.8rem;color:#94a3b8;">${esc(l.notes || "—")}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderStaffTable() {
+      const enrollF = el.staffEnrollFilter.value;
+      const dept = el.staffDeptFilter.value;
+      const q = el.staffSearch.value.trim().toLowerCase();
+
+      const totalEnrolled = employees.filter(e => e.enrolledCount > 0).length;
+      const filtered = employees.filter(e => {
+        if (enrollF === "enrolled" && e.enrolledCount === 0) return false;
+        if (enrollF === "not_enrolled" && e.enrolledCount > 0) return false;
+        if (dept && e.department !== dept) return false;
+        if (q && !(e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || e.department.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      el.staffSummaryInfo.textContent = `Showing ${filtered.length} of ${employees.length} staff • ${totalEnrolled} enrolled, ${employees.length - totalEnrolled} pending face enrollment`;
+
+      if (filtered.length === 0) {
+        el.staffTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:22px;">No matching staff found.</td></tr>';
+        return;
+      }
+
+      el.staffTbody.innerHTML = filtered.map(e => {
+        const isActive = String(e.status || "").toLowerCase() === "active";
+        return `
+          <tr>
+            <td class="mono"><strong>${esc(e.id)}</strong></td>
+            <td>${esc(e.name)}</td>
+            <td>${esc(e.department || "-")}</td>
+            <td><span class="pill ${isActive ? "green" : "gray"}">${esc(e.status || "Unknown")}</span></td>
+            <td>
+              <span class="pill ${e.enrolledCount > 0 ? "green" : "amber"}">
+                ${e.enrolledCount > 0 ? "Enrolled (" + e.enrolledCount + ")" : "Not Enrolled"}
+              </span>
+            </td>
+            <td class="no-print">
+              <a class="btn small secondary" href="enroll.html?emp=${encodeURIComponent(e.id)}">
+                ${e.enrolledCount > 0 ? "Re-Enroll" : "Enroll Face"}
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function downloadCSV(filename, headers, rows) {
+      const csvCell = (val) => {
+        const s = String(val == null ? "" : val).replace(/"/g, '""');
+        return `"${s}"`;
+      };
+      const lines = [headers.map(csvCell).join(",")].concat(
+        rows.map(r => r.map(csvCell).join(","))
+      );
+      const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    async function loadDailyData(dateStr) {
+      setPortalStatus("Loading daily attendance report...");
+      try {
+        const json = await fetchAdminReport(dateStr, dateStr);
+        if (!json.ok) {
+          setPortalStatus(json.error || "Failed to load report", "err");
+          return false;
+        }
+        serverToday = json.today || serverToday;
+        workStartTime = json.workStartTime || "08:00:00";
+        employees = json.employees || [];
+        stations = json.stations || [];
+        dailyLogs = json.logs || [];
+
+        if (!el.dailyDate.value) el.dailyDate.value = json.from || serverToday;
+        if (!el.logFrom.value) {
+          el.logFrom.value = json.from || serverToday;
+          el.logTo.value = json.to || serverToday;
+          rangeLogs = dailyLogs.slice();
+        }
+
+        populateFilters();
+        computeDailyRows();
+        renderLogsTable();
+        renderStaffTable();
+        setPortalStatus("");
+        return true;
+      } catch (err) {
+        setPortalStatus("Network error: " + err.message, "err");
+        return false;
+      }
+    }
+
+    async function loadRangeData() {
+      const from = el.logFrom.value;
+      const to = el.logTo.value || from;
+      if (!from) return;
+      el.loadRangeBtn.disabled = true;
+      setPortalStatus(`Loading punch logs (${from} to ${to})...`);
+      try {
+        const json = await fetchAdminReport(from, to);
+        if (!json.ok) {
+          setPortalStatus(json.error || "Failed to load punch logs", "err");
+        } else {
+          employees = json.employees || employees;
+          stations = json.stations || stations;
+          rangeLogs = json.logs || [];
+          populateFilters();
+          renderLogsTable();
+          setPortalStatus("");
+        }
+      } catch (err) {
+        setPortalStatus("Network error: " + err.message, "err");
+      } finally {
+        el.loadRangeBtn.disabled = false;
+      }
+    }
+
+    async function attemptSignIn(secret, silent = false) {
+      if (!secret) {
+        if (!silent) setLoginStatus("Please enter the Admin Secret.", "err");
+        return;
+      }
+      el.loginBtn.disabled = true;
+      if (!silent) setLoginStatus("Verifying Admin Secret...");
+      try {
+        adminKey = secret;
+        const json = await fetchAdminReport("", "");
+        if (!json.ok) {
+          adminKey = "";
+          sessionStorage.removeItem("kvku_admin_secret");
+          setLoginStatus(json.error || "Invalid Admin Secret", "err");
+          el.loginBtn.disabled = false;
+          return;
+        }
+        sessionStorage.setItem("kvku_admin_secret", secret);
+        serverToday = json.today;
+        workStartTime = json.workStartTime || "08:00:00";
+        employees = json.employees || [];
+        stations = json.stations || [];
+        dailyLogs = json.logs || [];
+        rangeLogs = dailyLogs.slice();
+
+        el.dailyDate.value = serverToday;
+        el.logFrom.value = serverToday;
+        el.logTo.value = serverToday;
+
+        populateFilters();
+        computeDailyRows();
+        renderLogsTable();
+        renderStaffTable();
+
+        el.loginCard.classList.add("hidden");
+        el.portalWrap.classList.remove("hidden");
+        setPortalStatus("");
+      } catch (err) {
+        adminKey = "";
+        setLoginStatus("Connection error: " + err.message + " (Make sure Code.gs is updated & deployed as a new version)", "err");
+        el.loginBtn.disabled = false;
+      }
+    }
+
+    // Tab switching
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach(p => {
+          p.classList.toggle("hidden", p.id !== "tab-" + activeTab);
+        });
+      });
+    });
+
+    el.loginBtn.addEventListener("click", () => attemptSignIn(el.adminSecret.value.trim()));
+    el.adminSecret.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") attemptSignIn(el.adminSecret.value.trim());
+    });
+
+    el.logoutBtn.addEventListener("click", () => {
+      adminKey = "";
+      sessionStorage.removeItem("kvku_admin_secret");
+      el.adminSecret.value = "";
+      el.loginBtn.disabled = false;
+      el.loginStatus.className = "status hidden";
+      el.portalWrap.classList.add("hidden");
+      el.loginCard.classList.remove("hidden");
+    });
+
+    el.refreshBtn.addEventListener("click", () => {
+      if (activeTab === "logs") loadRangeData();
+      else loadDailyData(el.dailyDate.value);
+    });
+
+    el.dailyDate.addEventListener("change", () => loadDailyData(el.dailyDate.value));
+    el.dailyDept.addEventListener("change", renderDailyTable);
+    el.dailyStatus.addEventListener("change", renderDailyTable);
+    el.dailySearch.addEventListener("input", renderDailyTable);
+
+    el.loadRangeBtn.addEventListener("click", loadRangeData);
+    el.logStation.addEventListener("change", renderLogsTable);
+    el.logSource.addEventListener("change", renderLogsTable);
+    el.logSearch.addEventListener("input", renderLogsTable);
+
+    el.staffEnrollFilter.addEventListener("change", renderStaffTable);
+    el.staffDeptFilter.addEventListener("change", renderStaffTable);
+    el.staffSearch.addEventListener("input", renderStaffTable);
+
+    el.closeModalBtn.addEventListener("click", () => el.detailModal.classList.remove("open"));
+    el.detailModal.addEventListener("click", (e) => {
+      if (e.target === el.detailModal) el.detailModal.classList.remove("open");
+    });
+
+    el.printDailyBtn.addEventListener("click", () => window.print());
+
+    el.exportDailyBtn.addEventListener("click", () => {
+      const dept = el.dailyDept.value;
+      const st = el.dailyStatus.value;
+      const q = el.dailySearch.value.trim().toLowerCase();
+      const filtered = currentDailyRows.filter(r => {
+        if (dept && r.department !== dept) return false;
+        if (st === "Present" && r.status === "Absent") return false;
+        if (st && st !== "Present" && r.status !== st) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        return true;
+      });
+      downloadCSV(
+        `KVKU_Daily_Attendance_${el.dailyDate.value}.csv`,
+        ["Date", "Employee_ID", "Full_Name", "Department", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Punch_Count"],
+        filtered.map(r => [el.dailyDate.value, r.id, r.name, r.department, r.firstIn, r.lastOut, r.totalHours, r.status, r.punchCount])
+      );
+    });
+
+    el.exportLogsBtn.addEventListener("click", () => {
+      downloadCSV(
+        `KVKU_Attendance_Logs_${el.logFrom.value}_to_${el.logTo.value}.csv`,
+        ["Date", "Time", "Employee_ID", "Full_Name", "Station_ID", "Station_Name", "Action", "Source", "Match_Distance", "GPS_Distance_m", "Notes"],
+        currentFilteredLogs.map(l => [l.date, l.time, l.employeeId, l.fullName, l.stationId, l.stationName, l.action, l.source, l.matchDistance, l.gpsDistance, l.notes])
+      );
+    });
+
+    // Auto-resume active admin session if returning from enroll.html
+    if (adminKey) {
+      el.adminSecret.value = adminKey;
+      attemptSignIn(adminKey, true);
+    }
+  </script>
+</body>
+</html>

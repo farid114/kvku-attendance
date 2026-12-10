@@ -11,8 +11,20 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
     .container { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .logo-header { display: flex; justify-content: center; }
+    .logo-badge {
+      background: #f8fafc; padding: 8px 18px; border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.35); display: inline-flex; align-items: center;
+    }
+    .logo-badge img { height: 46px; width: auto; max-width: 100%; display: block; object-fit: contain; }
     header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-    h1 { font-size: 1.5rem; }
+    h1 { font-size: 1.45rem; }
+    .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    a.back-btn {
+      display: inline-flex; align-items: center; padding: 8px 13px; border-radius: 8px;
+      background: #334155; color: #f8fafc; text-decoration: none; font-size: 0.85rem; font-weight: 700;
+    }
+    a.back-btn:hover { background: #475569; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
     .auth-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
     .field { flex: 1; min-width: 200px; }
@@ -69,18 +81,27 @@
 </head>
 <body>
   <div class="container">
+    <div class="logo-header">
+      <div class="logo-badge">
+        <img src="logo-kv.png" alt="Kolej Vokasional Kuching" />
+      </div>
+    </div>
+
     <header>
-      <h1>HR Admin — Employee Face Enrollment</h1>
+      <div class="header-left">
+        <a class="back-btn" href="admin.html">← Admin Portal</a>
+        <h1>Employee Face Enrollment</h1>
+      </div>
       <span id="modelBadge" style="color:#94a3b8;font-size:0.88rem;">Loading AI models...</span>
     </header>
 
     <div class="card">
       <div class="auth-row">
         <div class="field">
-          <label for="adminSecret">Admin Secret (matches ADMIN_SECRET in Code.gs)</label>
-          <input id="adminSecret" type="password" placeholder="Enter ADMIN_SECRET" />
+          <label for="adminSecret">Admin Secret</label>
+          <input id="adminSecret" type="password" placeholder="Enter Admin Secret" />
         </div>
-        <button id="loadBtn" type="button">Load Employees from Sheet</button>
+        <button id="loadBtn" type="button">Load Employees</button>
       </div>
     </div>
 
@@ -89,7 +110,7 @@
         <label for="searchBox">Select Employee to Enroll (<span id="counts">0 loaded</span>)</label>
         <input id="searchBox" type="text" placeholder="Search by name, ID, or department..." />
         <div class="emp-list" id="empList">
-          <div style="color:#94a3b8;font-size:0.88rem;padding:12px;">Enter Admin Secret above and click "Load Employees from Sheet".</div>
+          <div style="color:#94a3b8;font-size:0.88rem;padding:12px;">Enter Admin Secret above and click "Load Employees".</div>
         </div>
       </div>
 
@@ -109,7 +130,7 @@
         <div class="btn-row">
           <button id="captureBtn" type="button" disabled>Capture Snapshot (0/3)</button>
           <button id="clearBtn" class="secondary" type="button" disabled>Retake</button>
-          <button id="saveBtn" class="green" type="button" disabled>Save to Google Sheet</button>
+          <button id="saveBtn" class="green" type="button" disabled>Save Face Data</button>
         </div>
 
         <div class="status" id="statusBox">Waiting for AI models and employee selection...</div>
@@ -121,6 +142,7 @@
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
     const MODEL_URL = SHARED.MODEL_URL || "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+    const preselectEmpId = new URLSearchParams(window.location.search).get("emp") || "";
 
     let modelsReady = false;
     let employees = [];
@@ -167,6 +189,14 @@
       el.saveBtn.disabled = !selectedEmp || capturedDescriptors.length < 3;
     }
 
+    function selectEmployee(emp) {
+      selectedEmp = emp;
+      el.selectedLabel.textContent = "Enrolling: " + emp.name + " (" + emp.id + ")";
+      resetCaptures();
+      renderList();
+      setStatus("Position " + emp.name + " in front of the camera and take 3 snapshots.");
+    }
+
     function renderList() {
       const q = el.searchBox.value.trim().toLowerCase();
       const filtered = employees.filter(e =>
@@ -195,34 +225,34 @@
             ${emp.enrolledCount > 0 ? "Enrolled (" + emp.enrolledCount + ")" : "Not Enrolled"}
           </span>
         `;
-        div.addEventListener("click", () => {
-          selectedEmp = emp;
-          el.selectedLabel.textContent = "Enrolling: " + emp.name + " (" + emp.id + ")";
-          resetCaptures();
-          renderList();
-          setStatus("Position " + emp.name + " in front of the camera and take 3 snapshots.");
-        });
+        div.addEventListener("click", () => selectEmployee(emp));
         el.empList.appendChild(div);
       }
     }
 
-    el.loadBtn.addEventListener("click", async () => {
+    async function loadEmployees() {
       const secret = el.adminSecret.value.trim();
-      if (!secret) { setStatus("Please enter ADMIN_SECRET first.", "err"); return; }
-      setStatus("Loading employees from Google Sheets...");
+      if (!secret) { setStatus("Please enter Admin Secret first.", "err"); return; }
+      setStatus("Loading employees...");
       try {
         const url = SCRIPT_URL + "?action=admin_list&adminKey=" + encodeURIComponent(secret);
         const res = await fetch(url, { redirect: "follow" });
         const json = await res.json();
         if (!json.ok) { setStatus(json.error || "Failed to load employees", "err"); return; }
+        sessionStorage.setItem("kvku_admin_secret", secret);
         employees = json.employees || [];
         renderList();
+        if (preselectEmpId) {
+          const match = employees.find(e => e.id === preselectEmpId);
+          if (match) { selectEmployee(match); return; }
+        }
         setStatus("Loaded " + employees.length + " employees. Click an employee to enroll.", "ok");
       } catch (err) {
         setStatus("Network error: " + err.message, "err");
       }
-    });
+    }
 
+    el.loadBtn.addEventListener("click", loadEmployees);
     el.searchBox.addEventListener("input", renderList);
 
     el.captureBtn.addEventListener("click", async () => {
@@ -255,7 +285,7 @@
       if (capturedDescriptors.length < 3) {
         setStatus("Snapshot " + (idx + 1) + " captured! Next: " + labels[idx + 1], "ok");
       } else {
-        setStatus("All 3 snapshots captured! Click 'Save to Google Sheet'.", "ok");
+        setStatus("All 3 snapshots captured! Click 'Save Face Data'.", "ok");
       }
       updateButtons();
     });
@@ -269,7 +299,7 @@
       const secret = el.adminSecret.value.trim();
       if (!secret || !selectedEmp || capturedDescriptors.length < 3) return;
       el.saveBtn.disabled = true;
-      setStatus("Saving face descriptors to Google Sheets...");
+      setStatus("Saving face descriptors...");
       try {
         const res = await fetch(SCRIPT_URL, {
           method: "POST",
@@ -299,6 +329,11 @@
     });
 
     async function boot() {
+      const savedSecret = sessionStorage.getItem("kvku_admin_secret");
+      if (savedSecret) {
+        el.adminSecret.value = savedSecret;
+      }
+
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
@@ -316,8 +351,13 @@
         modelsReady = true;
         el.modelBadge.textContent = "AI Models Ready";
         el.modelBadge.style.color = "#4ade80";
-        setStatus("AI models ready. Enter Admin Secret to load employees.");
         updateButtons();
+
+        if (savedSecret) {
+          await loadEmployees();
+        } else {
+          setStatus("AI models ready. Enter Admin Secret to load employees.");
+        }
       } catch (err) {
         setStatus("Camera/Model error: " + err.message, "err");
       }

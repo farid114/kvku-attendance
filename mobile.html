@@ -19,8 +19,14 @@
       display: flex; flex-direction: column; align-items: center; padding: 16px;
     }
     .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
-    .top { display: flex; justify-content: space-between; align-items: center; }
-    .top h1 { font-size: 1.25rem; }
+    .logo-header { display: flex; justify-content: center; }
+    .logo-badge {
+      background: #f8fafc; padding: 6px 14px; border-radius: 10px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.35); display: inline-flex; align-items: center;
+    }
+    .logo-badge img { height: 42px; width: auto; max-width: 100%; display: block; object-fit: contain; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .top h1 { font-size: 1.2rem; }
     .install-btn {
       display: none; background: #1d4ed8; color: #fff; border: none;
       padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
@@ -79,6 +85,12 @@
 </head>
 <body>
   <div class="app">
+    <div class="logo-header">
+      <div class="logo-badge">
+        <img src="logo-kv.png" alt="Kolej Vokasional Kuching" />
+      </div>
+    </div>
+
     <div class="top">
       <h1>KVKU Attendance</h1>
       <button class="install-btn" id="installBtn">+ Install App</button>
@@ -88,7 +100,7 @@
       <p style="font-size:0.9rem;color:#94a3b8;">Sign in with your Employee ID and personal PIN.</p>
       <div>
         <label for="empId">Employee ID</label>
-        <input id="empId" type="text" autocomplete="username" placeholder="e.g. EMP001" />
+        <input id="empId" type="text" autocomplete="username" placeholder="Enter ID" />
       </div>
       <div>
         <label for="empPin">Personal PIN</label>
@@ -242,7 +254,6 @@
       }
     }
 
-    // Direct single-shot GPS request safe to call synchronously inside a user tap (prevents iOS standalone hang)
     function requestGPSOnce(highAccuracy = true, timeoutMs = 9000) {
       return new Promise((resolve) => {
         if (!navigator.geolocation) {
@@ -258,7 +269,6 @@
           clearTimeout(guard);
           resolve(result);
         };
-        // Failsafe guard in case iOS WebKit silently swallows the callback
         const guard = setTimeout(() => {
           done({ ok: false, error: { code: 3, message: "GPS request timed out" } });
         }, timeoutMs + 1500);
@@ -286,7 +296,6 @@
       gpsWatchId = navigator.geolocation.watchPosition(
         (pos) => applyGPSPosition(pos),
         (err) => {
-          // Only overwrite UI if we don't already have a valid fix
           if (!latestGPS) applyGPSError(err);
         },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
@@ -296,9 +305,7 @@
     async function refreshGPSFromGesture(showFeedback = false) {
       el.gpsInfo.textContent = "GPS: Detecting...";
       el.gpsInfo.style.color = "#94a3b8";
-      // Must call getCurrentPosition synchronously inside user tap
       let res = await requestGPSOnce(true, 9000);
-      // Indoors on iPhone, high-accuracy GPS can time out; fall back to Wi-Fi/cell triangulation
       if (!res.ok && res.error && res.error.code !== 1) {
         el.gpsInfo.textContent = "GPS: Retrying...";
         res = await requestGPSOnce(false, 8000);
@@ -331,7 +338,6 @@
         return;
       }
 
-      // iOS Web App Fix: Trigger GPS synchronously inside the tap gesture BEFORE any await or Camera call
       const initialGpsPromise = requestGPSOnce(true, 9000);
 
       el.loginBtn.disabled = true;
@@ -385,7 +391,6 @@
         el.punchCard.classList.remove("hidden");
         setPunchStatus("Waiting for GPS permission & signal...");
 
-        // Wait for GPS prompt to finish BEFORE asking for Camera so iOS dialogs never collide
         let gpsRes = await initialGpsPromise;
         if (!gpsRes.ok && gpsRes.error && gpsRes.error.code !== 1) {
           el.gpsInfo.textContent = "GPS: Retrying...";
@@ -442,7 +447,6 @@
     el.punchBtn.addEventListener("click", async () => {
       if (isBusy || !modelsReady || !currentUser) return;
 
-      // If GPS isn't locked yet, attempt a direct tap-triggered GPS lock before giving up
       if (!latestGPS) {
         isBusy = true;
         el.punchBtn.disabled = true;
