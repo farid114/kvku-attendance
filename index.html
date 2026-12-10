@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVKU Attendance System</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a; color: #f8fafc; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .wrap { max-width: 520px; width: 100%; }
+    h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    p.sub { color: #94a3b8; margin-bottom: 24px; font-size: 0.95rem; }
+    .cards { display: flex; flex-direction: column; gap: 14px; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+      padding: 18px 20px; transition: border-color 0.15s, transform 0.15s;
+    }
+    a.card:hover { border-color: #3b82f6; transform: translateY(-2px); }
+    .card h2 { font-size: 1.15rem; margin-bottom: 4px; color: #f8fafc; }
+    .card p { font-size: 0.88rem; color: #94a3b8; line-height: 1.45; }
+    .pill {
+      display: inline-block; font-size: 0.72rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .p-blue { background: rgba(59,130,246,0.2); color: #93c5fd; }
+    .p-green { background: rgba(34,197,94,0.2); color: #86efac; }
+    .p-amber { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>KVKU Attendance System</h1>
+    <p class="sub">Select the interface for this device.</p>
+    <div class="cards">
+      <a class="card" href="mobile.html">
+        <span class="pill p-green">Employee Smartphone</span>
+        <h2>Mobile Clock-In App (Android / iOS)</h2>
+        <p>Sign in with Employee ID + PIN, verify your face with a quick head turn, and clock in within station GPS zones.</p>
+      </a>
+      <a class="card" href="kiosk.html">
+        <span class="pill p-blue">Office PC Station</span>
+        <h2>Station Webcam Kiosk</h2>
+        <p>Full-screen shared terminal for old PCs with 1-to-1 face verification, head-turn liveness check, and offline queueing.</p>
+      </a>
+      <a class="card" href="enroll.html">
+        <span class="pill p-amber">HR / Admin Only</span>
+        <h2>Employee Face Enrollment</h2>
+        <p>Capture 3 face snapshots per employee and save non-reversible face math vectors to Google Sheets.</p>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

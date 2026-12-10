@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KVKU Mobile Attendance</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --green: #16a34a; --red: #dc2626; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; padding: 16px;
+    }
+    .app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    .top h1 { font-size: 1.25rem; }
+    .install-btn {
+      display: none; background: #1d4ed8; color: #fff; border: none;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
+    }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+    label { font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input {
+      width: 100%; padding: 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1.05rem;
+    }
+    button.primary {
+      width: 100%; padding: 14px; border-radius: 10px; border: none;
+      background: var(--primary); color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.link-btn {
+      background: none; border: none; color: var(--muted); font-size: 0.85rem; cursor: pointer; text-decoration: underline;
+    }
+    .action-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .action-btn {
+      padding: 12px; font-size: 1rem; font-weight: 700; border-radius: 10px;
+      border: 2px solid var(--border); background: #0f172a; color: var(--muted); cursor: pointer;
+    }
+    .action-btn.active-in { background: rgba(22,163,74,0.22); border-color: #22c55e; color: #86efac; }
+    .action-btn.active-out { background: rgba(234,88,12,0.22); border-color: #f97316; color: #fdba74; }
+    .cam-wrap {
+      position: relative; width: 100%; aspect-ratio: 3/4; max-height: 330px;
+      background: #020617; border-radius: 12px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .oval {
+      position: absolute; width: 185px; height: 230px; border: 3px dashed rgba(148,163,184,0.55);
+      border-radius: 50%; pointer-events: none;
+    }
+    .oval.scan { border-color: var(--primary); border-style: solid; }
+    .oval.turn { border-color: #facc15; border-style: solid; }
+    .oval.ok { border-color: #4ade80; border-style: solid; }
+    .oval.err { border-color: #f87171; border-style: solid; }
+    .pill-row { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); gap: 8px; flex-wrap: wrap; }
+    .status {
+      padding: 12px; border-radius: 10px; background: #0f172a; border: 1px solid var(--border);
+      text-align: center; font-size: 0.94rem; font-weight: 600;
+    }
+    .status.ok { border-color: #22c55e; color: #bbf7d0; background: rgba(22,163,74,0.18); }
+    .status.err { border-color: #ef4444; color: #fecaca; background: rgba(220,38,38,0.18); }
+    .status.turn { border-color: #facc15; color: #fef08a; background: rgba(250,204,21,0.15); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <h1>KVKU Attendance</h1>
+      <button class="install-btn" id="installBtn">+ Install App</button>
+    </div>
+
+    <section class="card" id="loginCard">
+      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with your Employee ID and personal PIN.</p>
+      <div>
+        <label for="empId">Employee ID</label>
+        <input id="empId" type="text" autocomplete="username" placeholder="e.g. EMP001" />
+      </div>
+      <div>
+        <label for="empPin">Personal PIN</label>
+        <input id="empPin" type="password" inputmode="numeric" placeholder="Enter PIN" />
+      </div>
+      <button class="primary" id="loginBtn" type="button">Continue</button>
+      <div class="status hidden" id="loginStatus"></div>
+    </section>
+
+    <section class="card hidden" id="punchCard">
+      <div class="pill-row">
+        <div><strong id="userName">--</strong> (<span id="userDept">--</span>)</div>
+        <button class="link-btn" id="logoutBtn" type="button">Sign out</button>
+      </div>
+      <div class="pill-row">
+        <span id="lastPunchInfo">No punches today</span>
+        <span id="gpsInfo">GPS: Waiting...</span>
+      </div>
+
+      <div class="action-toggle">
+        <button class="action-btn" id="btnIn" type="button">CLOCK IN</button>
+        <button class="action-btn" id="btnOut" type="button">CLOCK OUT</button>
+      </div>
+
+      <div class="cam-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <div class="oval" id="oval"></div>
+      </div>
+
+      <button class="primary" id="punchBtn" type="button" disabled>Loading Face AI...</button>
+      <div class="status" id="punchStatus">Position your face inside the oval.</div>
+    </section>
+  </div>
+
+  <script>
+    const SHARED = window.ATTENDANCE_CONFIG || {};
+    const SCRIPT_URL = SHARED.SCRIPT_URL || "";
+    const MODEL_URL = SHARED.MODEL_URL || "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+    const MATCH_THRESHOLD = SHARED.MATCH_THRESHOLD || 0.48;
+    const REQUIRE_LIVENESS = SHARED.REQUIRE_LIVENESS !== false;
+    const HEAD_TURN_DELTA = 0.095;
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById("installBtn");
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = "inline-block";
+    });
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = "none";
+    });
+
+    let currentUser = null;
+    let selectedAction = "IN";
+    let modelsReady = false;
+    let isBusy = false;
+    let latestGPS = null;
+    let gpsWatchId = null;
+
+    const el = {
+      loginCard: document.getElementById("loginCard"),
+      punchCard: document.getElementById("punchCard"),
+      empId: document.getElementById("empId"),
+      empPin: document.getElementById("empPin"),
+      loginBtn: document.getElementById("loginBtn"),
+      loginStatus: document.getElementById("loginStatus"),
+      userName: document.getElementById("userName"),
+      userDept: document.getElementById("userDept"),
+      lastPunchInfo: document.getElementById("lastPunchInfo"),
+      gpsInfo: document.getElementById("gpsInfo"),
+      logoutBtn: document.getElementById("logoutBtn"),
+      btnIn: document.getElementById("btnIn"),
+      btnOut: document.getElementById("btnOut"),
+      video: document.getElementById("video"),
+      oval: document.getElementById("oval"),
+      punchBtn: document.getElementById("punchBtn"),
+      punchStatus: document.getElementById("punchStatus")
+    };
+
+    el.empId.value = localStorage.getItem("kvku_mobile_emp_id") || "";
+
+    function setAction(act) {
+      selectedAction = act;
+      el.btnIn.className = "action-btn" + (act === "IN" ? " active-in" : "");
+      el.btnOut.className = "action-btn" + (act === "OUT" ? " active-out" : "");
+      if (modelsReady && !isBusy) el.punchBtn.textContent = "Verify Face & Clock " + act;
+    }
+
+    function setPunchStatus(msg, state = "") {
+      el.punchStatus.textContent = msg;
+      el.punchStatus.className = "status" + (state ? " " + state : "");
+      el.oval.className = "oval" + (state ? " " + state : "");
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    function getHeadYawRatio(landmarks) {
+      const jaw = landmarks.getJawOutline();
+      const nose = landmarks.getNose();
+      const leftX = Math.min(jaw[0].x, jaw[16].x);
+      const rightX = Math.max(jaw[0].x, jaw[16].x);
+      const faceWidth = rightX - leftX;
+      if (faceWidth < 20) return null;
+      return (nose[3].x - leftX) / faceWidth;
+    }
+
+    async function ensureModels() {
+      if (modelsReady) return;
+      while (typeof faceapi === "undefined") await sleep(100);
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+      modelsReady = true;
+    }
+
+    function startGPS() {
+      if (!navigator.geolocation) { el.gpsInfo.textContent = "GPS not supported"; return; }
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          latestGPS = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+          el.gpsInfo.textContent = "GPS Ready (±" + Math.round(pos.coords.accuracy) + "m)";
+          el.gpsInfo.style.color = pos.coords.accuracy <= 120 ? "#4ade80" : "#fbbf24";
+        },
+        (err) => {
+          el.gpsInfo.textContent = "GPS Error: " + err.message;
+          el.gpsInfo.style.color = "#f87171";
+        },
+        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      );
+    }
+
+    el.loginBtn.addEventListener("click", async () => {
+      const id = el.empId.value.trim();
+      const pin = el.empPin.value.trim();
+      if (!id || !pin) {
+        el.loginStatus.textContent = "Enter both Employee ID and PIN.";
+        el.loginStatus.className = "status err";
+        return;
+      }
+
+      el.loginBtn.disabled = true;
+      el.loginStatus.textContent = "Verifying credentials...";
+      el.loginStatus.className = "status";
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          redirect: "follow",
+          body: JSON.stringify({ type: "mobile_auth", employeeId: id, pin })
+        });
+        const json = await res.json();
+        if (!json.ok) {
+          el.loginStatus.textContent = json.error || "Sign-in failed";
+          el.loginStatus.className = "status err";
+          el.loginBtn.disabled = false;
+          return;
+        }
+
+        const descriptors = (json.employee.descriptors || [])
+          .filter(d => Array.isArray(d) && d.length === 128)
+          .map(d => new Float32Array(d));
+
+        if (descriptors.length === 0) {
+          el.loginStatus.textContent = "Your face is not enrolled yet. Please contact HR.";
+          el.loginStatus.className = "status err";
+          el.loginBtn.disabled = false;
+          return;
+        }
+
+        localStorage.setItem("kvku_mobile_emp_id", id);
+        currentUser = {
+          id: json.employee.id, pin: pin, name: json.employee.name,
+          department: json.employee.department || "Staff", descriptors
+        };
+
+        el.userName.textContent = currentUser.name;
+        el.userDept.textContent = currentUser.department;
+
+        if (json.lastPunchToday) {
+          el.lastPunchInfo.textContent = "Last: " + json.lastPunchToday.action + " at " + json.lastPunchToday.time;
+          setAction(json.lastPunchToday.action === "IN" ? "OUT" : "IN");
+        } else {
+          el.lastPunchInfo.textContent = "No punches today";
+          setAction("IN");
+        }
+
+        el.loginCard.classList.add("hidden");
+        el.punchCard.classList.remove("hidden");
+
+        startGPS();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 480 }, height: { ideal: 360 }, facingMode: "user" },
+          audio: false
+        });
+        el.video.srcObject = stream;
+        await el.video.play();
+
+        await ensureModels();
+        el.punchBtn.disabled = false;
+        el.punchBtn.textContent = "Verify Face & Clock " + selectedAction;
+        setPunchStatus("Ready! Center your face and tap the button.");
+      } catch (err) {
+        el.loginStatus.textContent = "Error: " + err.message;
+        el.loginStatus.className = "status err";
+        el.loginBtn.disabled = false;
+      }
+    });
+
+    el.logoutBtn.addEventListener("click", () => {
+      if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+      if (el.video.srcObject) el.video.srcObject.getTracks().forEach(t => t.stop());
+      currentUser = null;
+      el.empPin.value = "";
+      el.loginBtn.disabled = false;
+      el.loginStatus.className = "status hidden";
+      el.punchCard.classList.add("hidden");
+      el.loginCard.classList.remove("hidden");
+    });
+
+    el.btnIn.addEventListener("click", () => setAction("IN"));
+    el.btnOut.addEventListener("click", () => setAction("OUT"));
+
+    el.punchBtn.addEventListener("click", async () => {
+      if (isBusy || !modelsReady || !currentUser) return;
+      if (!latestGPS) {
+        setPunchStatus("Waiting for GPS fix. Please allow Location access.", "err");
+        return;
+      }
+
+      isBusy = true;
+      el.punchBtn.disabled = true;
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+      const deadline = Date.now() + 12000;
+      let matchedDist = null;
+      let baselineYaw = 0.50;
+      const yawList = [];
+
+      setPunchStatus("Matching your face...", "scan");
+
+      while (Date.now() < deadline) {
+        const res = await faceapi.detectSingleFace(el.video, opts).withFaceLandmarks(true).withFaceDescriptor();
+        if (res) {
+          const y = getHeadYawRatio(res.landmarks);
+          if (y !== null && y > 0.30 && y < 0.70) yawList.push(y);
+          let best = Infinity;
+          for (const d of currentUser.descriptors) {
+            const dist = faceapi.euclideanDistance(res.descriptor, d);
+            if (dist < best) best = dist;
+          }
+          if (best <= MATCH_THRESHOLD) {
+            matchedDist = best;
+            if (yawList.length > 0) {
+              const avgYaw = yawList.reduce((a, b) => a + b, 0) / yawList.length;
+              baselineYaw = Math.max(0.38, Math.min(0.62, avgYaw));
+            }
+            break;
+          }
+        }
+        await sleep(250);
+      }
+
+      if (matchedDist === null) {
+        setPunchStatus("Face did not match. Improve lighting and try again.", "err");
+        isBusy = false; el.punchBtn.disabled = false;
+        return;
+      }
+
+      if (REQUIRE_LIVENESS) {
+        setPunchStatus("Face matched! Turn your head slightly left or right...", "turn");
+        let confirmedFrames = 0;
+        let turned = false;
+        const turnEnd = Date.now() + 8000;
+        while (Date.now() < turnEnd) {
+          const det = await faceapi.detectSingleFace(el.video, opts).withFaceLandmarks(true);
+          if (det) {
+            const y = getHeadYawRatio(det.landmarks);
+            if (y !== null && Math.abs(y - baselineYaw) >= HEAD_TURN_DELTA) {
+              confirmedFrames++;
+              if (confirmedFrames >= 2) { turned = true; break; }
+            } else {
+              confirmedFrames = 0;
+            }
+          }
+          await sleep(100);
+        }
+        if (!turned) {
+          setPunchStatus("Head turn not detected. Please try again.", "err");
+          isBusy = false; el.punchBtn.disabled = false;
+          return;
+        }
+      }
+
+      setPunchStatus("Verifying GPS location & recording punch...", "scan");
+      try {
+        const resp = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          redirect: "follow",
+          body: JSON.stringify({
+            type: "mobile_punch",
+            employeeId: currentUser.id,
+            pin: currentUser.pin,
+            lat: latestGPS.lat,
+            lng: latestGPS.lng,
+            accuracy: latestGPS.accuracy,
+            action: selectedAction,
+            matchDistance: Number(matchedDist.toFixed(3))
+          })
+        });
+        const json = await resp.json();
+        if (json.ok) {
+          setPunchStatus(
+            "Clocked " + json.action + " at " + json.timestamp + " (" + json.stationName + ", " + json.gpsDistance + "m away)",
+            "ok"
+          );
+          el.lastPunchInfo.textContent = "Last: " + json.action + " at " + json.timestamp;
+          setAction(json.action === "IN" ? "OUT" : "IN");
+        } else {
+          setPunchStatus(json.error || "Punch rejected", "err");
+        }
+      } catch (err) {
+        setPunchStatus("Network error: " + err.message, "err");
+      }
+
+      isBusy = false;
+      el.punchBtn.disabled = false;
+      el.punchBtn.textContent = "Verify Face & Clock " + selectedAction;
+    });
+  </script>
+</body>
+</html>

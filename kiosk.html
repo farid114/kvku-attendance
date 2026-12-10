@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVKU Attendance Kiosk</title>
+  <script src="config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6;
+      --green: #16a34a; --red: #dc2626; --amber: #d97706;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh;
+      display: flex; flex-direction: column; overflow: hidden; user-select: none;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+      gap: 12px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .station-pill {
+      background: #1d4ed8; color: #fff; padding: 4px 12px; border-radius: 999px;
+      font-weight: 700; font-size: 0.9rem; letter-spacing: 0.5px; cursor: pointer;
+    }
+    .clock { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .status-bar { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+    .badge {
+      padding: 4px 10px; border-radius: 6px; background: #0f172a;
+      border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.online { color: #4ade80; border-color: #166534; }
+    .badge.offline { color: #fbbf24; border-color: #92400e; }
+    .badge.queue { color: #38bdf8; border-color: #0369a1; }
+    .btn-mini {
+      background: #334155; color: var(--text); border: none;
+      padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
+    }
+    .btn-mini:hover { background: #475569; }
+    main {
+      flex: 1; display: grid; grid-template-columns: 1.2fr 0.9fr;
+      gap: 20px; padding: 20px; min-height: 0;
+    }
+    @media (max-width: 850px) { main { grid-template-columns: 1fr; overflow-y: auto; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; display: flex; flex-direction: column; min-height: 0;
+    }
+    .camera-wrap {
+      position: relative; flex: 1; background: #020617; border-radius: 10px;
+      overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 260px;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .face-guide {
+      position: absolute; width: 220px; height: 270px;
+      border: 3px dashed rgba(148,163,184,0.45); border-radius: 50%;
+      pointer-events: none; transition: border-color 0.2s;
+    }
+    .face-guide.scanning { border-color: var(--primary); border-style: solid; }
+    .face-guide.turn { border-color: #facc15; border-style: solid; }
+    .face-guide.ok { border-color: #4ade80; border-style: solid; }
+    .face-guide.err { border-color: #f87171; border-style: solid; }
+    .prompt-banner {
+      margin-top: 14px; padding: 14px 16px; border-radius: 10px;
+      background: #0f172a; border: 1px solid var(--border);
+      text-align: center; font-size: 1.1rem; font-weight: 600;
+      min-height: 58px; display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    }
+    .prompt-banner small { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+    .prompt-banner.state-scan { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+    .prompt-banner.state-turn { border-color: #facc15; background: rgba(250,204,21,0.14); color: #fef08a; }
+    .prompt-banner.state-ok { border-color: var(--green); background: rgba(22,163,74,0.2); color: #bbf7d0; }
+    .prompt-banner.state-offline-ok { border-color: var(--amber); background: rgba(217,119,6,0.2); color: #fde68a; }
+    .prompt-banner.state-err { border-color: var(--red); background: rgba(220,38,38,0.2); color: #fecaca; }
+    .controls { justify-content: space-between; gap: 14px; }
+    .action-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .action-btn {
+      padding: 14px; font-size: 1.1rem; font-weight: 700; border-radius: 10px;
+      border: 2px solid var(--border); background: #0f172a; color: var(--muted); cursor: pointer;
+    }
+    .action-btn.active-in { background: rgba(22,163,74,0.22); border-color: #22c55e; color: #86efac; }
+    .action-btn.active-out { background: rgba(234,88,12,0.22); border-color: #f97316; color: #fdba74; }
+    .id-box label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .id-input {
+      width: 100%; padding: 14px; font-size: 1.7rem; font-weight: 700; letter-spacing: 2px;
+      text-align: center; border-radius: 10px; border: 2px solid var(--border);
+      background: #0f172a; color: var(--text); outline: none;
+    }
+    .id-input:focus { border-color: var(--primary); }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+    .key {
+      font-size: 1.35rem; font-weight: 700; border-radius: 10px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text); cursor: pointer; min-height: 48px;
+    }
+    .key:hover { background: #334155; }
+    .key.fn { font-size: 1rem; color: var(--muted); }
+    .submit-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+    .btn-verify {
+      padding: 16px; font-size: 1.15rem; font-weight: 700; border: none;
+      border-radius: 10px; background: var(--primary); color: #fff; cursor: pointer;
+    }
+    .btn-verify:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-cancel {
+      padding: 16px 20px; font-size: 1rem; font-weight: 700; border: 1px solid var(--border);
+      border-radius: 10px; background: #0f172a; color: var(--muted); cursor: pointer; display: none;
+    }
+    .hint { text-align: center; font-size: 0.8rem; color: var(--muted); }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.85);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 24px; max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal h2 { font-size: 1.25rem; }
+    .modal p { font-size: 0.88rem; color: var(--muted); }
+    .modal label { font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .modal input {
+      width: 100%; padding: 11px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="station-pill" id="stationPill" title="Click to configure station">STATION: --</div>
+    </div>
+    <div class="status-bar">
+      <span class="badge" id="netBadge">Checking...</span>
+      <span class="badge" id="staffBadge">Staff: 0</span>
+      <span class="badge queue" id="queueBadge">Queued: 0</span>
+      <button class="btn-mini" id="syncBtn">Sync Now</button>
+      <button class="btn-mini" id="setupBtn">Station Setup</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="camera-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <div class="face-guide" id="faceGuide"></div>
+      </div>
+      <div class="prompt-banner" id="promptBanner">
+        <span id="promptMain">Loading AI models...</span>
+        <small id="promptSub">Please wait a moment</small>
+      </div>
+    </section>
+
+    <section class="card controls">
+      <div class="action-toggle">
+        <button class="action-btn" id="btnIn" type="button">CLOCK IN</button>
+        <button class="action-btn" id="btnOut" type="button">CLOCK OUT</button>
+      </div>
+      <div class="id-box">
+        <label for="empIdInput">EMPLOYEE ID (type on numpad or tap below)</label>
+        <input id="empIdInput" class="id-input" type="text" autocomplete="off" placeholder="e.g. EMP001" />
+      </div>
+      <div class="keypad" id="keypad">
+        <button class="key" data-k="1">1</button>
+        <button class="key" data-k="2">2</button>
+        <button class="key" data-k="3">3</button>
+        <button class="key" data-k="4">4</button>
+        <button class="key" data-k="5">5</button>
+        <button class="key" data-k="6">6</button>
+        <button class="key" data-k="7">7</button>
+        <button class="key" data-k="8">8</button>
+        <button class="key" data-k="9">9</button>
+        <button class="key fn" data-k="CLR">Clear</button>
+        <button class="key" data-k="0">0</button>
+        <button class="key fn" data-k="DEL">⌫</button>
+      </div>
+      <div class="submit-row">
+        <button class="btn-verify" id="verifyBtn" type="button" disabled>Verify Face</button>
+        <button class="btn-cancel" id="cancelBtn" type="button">Cancel</button>
+      </div>
+      <div class="hint">Shortcuts: Enter = Verify • Esc = Cancel • + / - = Switch IN/OUT</div>
+    </section>
+  </main>
+
+  <div class="modal-bg" id="setupModal">
+    <div class="modal">
+      <h2>Station PC Setup</h2>
+      <p>Enter this station's ID (from the Stations tab) and your Kiosk Secret once. Saved locally on this PC only.</p>
+      <div>
+        <label for="setupStation">Station ID (exact uppercase, e.g. GATE_A)</label>
+        <input id="setupStation" type="text" placeholder="GATE_A" />
+      </div>
+      <div>
+        <label for="setupSecret">Kiosk Secret (matches KIOSK_SECRET in Code.gs)</label>
+        <input id="setupSecret" type="password" placeholder="Enter KIOSK_SECRET" />
+      </div>
+      <button class="btn-verify" id="saveSetupBtn" type="button">Save & Sync Station</button>
+    </div>
+  </div>
+
+  <script>
+    const SHARED = window.ATTENDANCE_CONFIG || {};
+    const CONFIG = {
+      SCRIPT_URL: SHARED.SCRIPT_URL || "",
+      MODEL_URL: SHARED.MODEL_URL || "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
+      MATCH_THRESHOLD: SHARED.MATCH_THRESHOLD || 0.48,
+      REQUIRE_LIVENESS: SHARED.REQUIRE_LIVENESS !== false,
+      HEAD_TURN_DELTA: 0.095,
+      VERIFY_TIMEOUT_MS: 15000,
+      RESET_DELAY_MS: 3200,
+      TINY_INPUT_SIZE: 224,
+      STAGE1_INTERVAL_MS: 300,
+      STAGE2_INTERVAL_MS: 100,
+      STAFF_SYNC_INTERVAL_MS: 4 * 60 * 60 * 1000,
+      QUEUE_FLUSH_INTERVAL_MS: 30 * 1000,
+      REQUEST_TIMEOUT_MS: 10000
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let STATION_ID = (urlParams.get("station") || localStorage.getItem("kvku_station_id") || "").trim();
+    let KIOSK_SECRET = (localStorage.getItem("kvku_kiosk_secret") || "").trim();
+
+    let staffMap = new Map();
+    let selectedAction = new Date().getHours() < 12 ? "IN" : "OUT";
+    let modelsReady = false;
+    let isVerifying = false;
+    let isFlushingQueue = false;
+    let verifyToken = 0;
+    let resetTimer = null;
+
+    const el = {
+      clock: document.getElementById("clock"),
+      stationPill: document.getElementById("stationPill"),
+      netBadge: document.getElementById("netBadge"),
+      staffBadge: document.getElementById("staffBadge"),
+      queueBadge: document.getElementById("queueBadge"),
+      syncBtn: document.getElementById("syncBtn"),
+      setupBtn: document.getElementById("setupBtn"),
+      setupModal: document.getElementById("setupModal"),
+      setupStation: document.getElementById("setupStation"),
+      setupSecret: document.getElementById("setupSecret"),
+      saveSetupBtn: document.getElementById("saveSetupBtn"),
+      video: document.getElementById("video"),
+      faceGuide: document.getElementById("faceGuide"),
+      promptBanner: document.getElementById("promptBanner"),
+      promptMain: document.getElementById("promptMain"),
+      promptSub: document.getElementById("promptSub"),
+      btnIn: document.getElementById("btnIn"),
+      btnOut: document.getElementById("btnOut"),
+      empIdInput: document.getElementById("empIdInput"),
+      verifyBtn: document.getElementById("verifyBtn"),
+      cancelBtn: document.getElementById("cancelBtn"),
+      keypad: document.getElementById("keypad")
+    };
+
+    let dbPromise = null;
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open("KVKUAttendanceKioskDB", 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains("employees")) db.createObjectStore("employees", { keyPath: "id" });
+          if (!db.objectStoreNames.contains("punch_queue")) db.createObjectStore("punch_queue", { keyPath: "queueId", autoIncrement: true });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function dbSaveEmployees(employees) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("employees", "readwrite");
+        const store = tx.objectStore("employees");
+        store.clear();
+        for (const emp of employees) store.put(emp);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbLoadEmployees() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction("employees", "readonly").objectStore("employees").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbEnqueuePunch(punch) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("punch_queue", "readwrite");
+        tx.objectStore("punch_queue").add(punch);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function dbGetQueuedPunches() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const req = db.transaction("punch_queue", "readonly").objectStore("punch_queue").getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function dbDeleteQueuedPunch(queueId) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("punch_queue", "readwrite");
+        tx.objectStore("punch_queue").delete(queueId);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function playTone(freq, durationMs, type = "sine") {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type; osc.frequency.value = freq; gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, durationMs);
+      } catch (_) {}
+    }
+
+    function setAction(action) {
+      selectedAction = action;
+      el.btnIn.className = "action-btn" + (action === "IN" ? " active-in" : "");
+      el.btnOut.className = "action-btn" + (action === "OUT" ? " active-out" : "");
+    }
+
+    function setPrompt(mainText, subText = "", state = "") {
+      el.promptMain.textContent = mainText;
+      el.promptSub.textContent = subText;
+      el.promptBanner.className = "prompt-banner" + (state ? " state-" + state : "");
+      const guideMap = { scan: "scanning", turn: "turn", ok: "ok", "offline-ok": "ok", err: "err" };
+      el.faceGuide.className = "face-guide" + (guideMap[state] ? " " + guideMap[state] : "");
+    }
+
+    function updateNetworkBadge() {
+      const online = navigator.onLine;
+      el.netBadge.textContent = online ? "Online" : "Offline Mode";
+      el.netBadge.className = "badge " + (online ? "online" : "offline");
+    }
+
+    async function updateQueueBadge() {
+      const queued = await dbGetQueuedPunches();
+      el.queueBadge.textContent = "Queued: " + queued.length;
+    }
+
+    function loadStaffIntoMemory(employees) {
+      staffMap.clear();
+      for (const emp of employees) {
+        const floatDescriptors = (emp.descriptors || [])
+          .filter(d => Array.isArray(d) && d.length === 128)
+          .map(d => new Float32Array(d));
+        staffMap.set(String(emp.id).trim(), {
+          id: String(emp.id).trim(),
+          name: emp.name,
+          department: emp.department || "",
+          descriptors: floatDescriptors
+        });
+      }
+      el.staffBadge.textContent = "Staff: " + staffMap.size;
+    }
+
+    function resetToIdle() {
+      clearTimeout(resetTimer);
+      verifyToken++;
+      isVerifying = false;
+      el.cancelBtn.style.display = "none";
+      el.verifyBtn.disabled = !modelsReady || !STATION_ID || !KIOSK_SECRET;
+      el.empIdInput.disabled = false;
+      el.empIdInput.value = "";
+      el.empIdInput.focus();
+
+      if (!STATION_ID || !KIOSK_SECRET) {
+        setPrompt("Station Not Configured", "Click 'Station Setup' in the top right", "err");
+      } else if (modelsReady) {
+        setPrompt("Ready — Enter Employee ID", "Type your ID and press Enter to " + (selectedAction === "IN" ? "Clock In" : "Clock Out"));
+      }
+    }
+
+    async function fetchWithTimeout(url, options = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), CONFIG.REQUEST_TIMEOUT_MS);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal, redirect: "follow" });
+      } finally { clearTimeout(timer); }
+    }
+
+    async function syncStaffFromServer() {
+      if (!navigator.onLine || !STATION_ID || !KIOSK_SECRET || !CONFIG.SCRIPT_URL.startsWith("http")) return false;
+      try {
+        const url = CONFIG.SCRIPT_URL +
+          "?action=kiosk_sync&key=" + encodeURIComponent(KIOSK_SECRET) +
+          "&station=" + encodeURIComponent(STATION_ID);
+        const res = await fetchWithTimeout(url);
+        const json = await res.json();
+        if (!json.ok) {
+          setPrompt("Station Sync Error", json.error || "Check Station Setup & Google Sheet", "err");
+          return false;
+        }
+        await dbSaveEmployees(json.employees || []);
+        loadStaffIntoMemory(json.employees || []);
+        return true;
+      } catch (err) {
+        console.warn("Staff sync failed, using cache:", err);
+        return false;
+      }
+    }
+
+    async function sendPunchToServer(payload) {
+      const res = await fetchWithTimeout(CONFIG.SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain" },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function flushOfflineQueue() {
+      if (isFlushingQueue || !navigator.onLine || !KIOSK_SECRET) return;
+      const queued = await dbGetQueuedPunches();
+      if (queued.length === 0) return;
+      isFlushingQueue = true;
+      try {
+        for (const item of queued) {
+          try {
+            const resp = await sendPunchToServer({
+              type: "kiosk_punch",
+              key: KIOSK_SECRET,
+              stationId: item.stationId,
+              employeeId: item.employeeId,
+              fullName: item.fullName,
+              action: item.action,
+              matchDistance: item.matchDistance,
+              offlineQueued: true,
+              clientTimestamp: item.clientTimestamp
+            });
+            if (resp && (resp.ok || resp.error)) await dbDeleteQueuedPunch(item.queueId);
+          } catch (_) { break; }
+        }
+      } finally {
+        isFlushingQueue = false;
+        await updateQueueBadge();
+      }
+    }
+
+    function getHeadYawRatio(landmarks) {
+      const jaw = landmarks.getJawOutline();
+      const nose = landmarks.getNose();
+      const leftX = Math.min(jaw[0].x, jaw[16].x);
+      const rightX = Math.max(jaw[0].x, jaw[16].x);
+      const faceWidth = rightX - leftX;
+      if (faceWidth < 20) return null;
+      return (nose[3].x - leftX) / faceWidth;
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function startVerification() {
+      if (isVerifying || !modelsReady || !STATION_ID || !KIOSK_SECRET) return;
+      const empId = el.empIdInput.value.trim();
+      if (!empId) {
+        setPrompt("Enter Employee ID First", "Type your ID number and press Enter", "err");
+        el.empIdInput.focus();
+        return;
+      }
+
+      const emp = staffMap.get(empId);
+      if (!emp) {
+        playTone(220, 220, "sawtooth");
+        setPrompt("Employee ID Not Found", "ID " + empId + " is not active or not synced yet", "err");
+        resetTimer = setTimeout(resetToIdle, 2500);
+        return;
+      }
+      if (!emp.descriptors || emp.descriptors.length === 0) {
+        playTone(220, 220, "sawtooth");
+        setPrompt("Face Not Enrolled", emp.name + " must be enrolled by HR first", "err");
+        resetTimer = setTimeout(resetToIdle, 3000);
+        return;
+      }
+
+      clearTimeout(resetTimer);
+      isVerifying = true;
+      const myToken = ++verifyToken;
+      el.verifyBtn.disabled = true;
+      el.empIdInput.disabled = true;
+      el.cancelBtn.style.display = "block";
+
+      const tinyOpts = new faceapi.TinyFaceDetectorOptions({ inputSize: CONFIG.TINY_INPUT_SIZE, scoreThreshold: 0.45 });
+      const deadline = Date.now() + CONFIG.VERIFY_TIMEOUT_MS;
+      let matchedDistance = null;
+      let baselineYaw = 0.50;
+      const yawSamples = [];
+
+      setPrompt("Hello, " + emp.name, "Center your face in the oval and look at the camera...", "scan");
+
+      while (myToken === verifyToken && Date.now() < deadline) {
+        const result = await faceapi.detectSingleFace(el.video, tinyOpts).withFaceLandmarks(true).withFaceDescriptor();
+        if (myToken !== verifyToken) return;
+        if (result) {
+          const yaw = getHeadYawRatio(result.landmarks);
+          if (yaw !== null && yaw > 0.30 && yaw < 0.70) yawSamples.push(yaw);
+
+          let bestDist = Infinity;
+          for (const stored of emp.descriptors) {
+            const dist = faceapi.euclideanDistance(result.descriptor, stored);
+            if (dist < bestDist) bestDist = dist;
+          }
+          if (bestDist <= CONFIG.MATCH_THRESHOLD) {
+            matchedDistance = bestDist;
+            if (yawSamples.length > 0) {
+              const avgYaw = yawSamples.reduce((a, b) => a + b, 0) / yawSamples.length;
+              baselineYaw = Math.max(0.38, Math.min(0.62, avgYaw));
+            }
+            break;
+          } else {
+            setPrompt("Checking " + emp.name + "...", "Center your face in the oval (diff: " + bestDist.toFixed(2) + ")", "scan");
+          }
+        }
+        await sleep(CONFIG.STAGE1_INTERVAL_MS);
+      }
+
+      if (myToken !== verifyToken) return;
+      if (matchedDistance === null) {
+        playTone(220, 260, "sawtooth");
+        setPrompt("Face Not Matched", "Please center your face in good light and try again", "err");
+        resetTimer = setTimeout(resetToIdle, CONFIG.RESET_DELAY_MS);
+        return;
+      }
+
+      if (CONFIG.REQUIRE_LIVENESS) {
+        playTone(660, 80);
+        setPrompt("Face Matched! Turn Head Slightly", "Turn your head gently left or right to confirm", "turn");
+
+        let confirmedFrames = 0;
+        let turnConfirmed = false;
+        const turnDeadline = Math.min(deadline + 5000, Date.now() + 8000);
+
+        while (myToken === verifyToken && Date.now() < turnDeadline) {
+          const det = await faceapi.detectSingleFace(el.video, tinyOpts).withFaceLandmarks(true);
+          if (myToken !== verifyToken) return;
+          if (det) {
+            const yaw = getHeadYawRatio(det.landmarks);
+            if (yaw !== null) {
+              if (Math.abs(yaw - baselineYaw) >= CONFIG.HEAD_TURN_DELTA) {
+                confirmedFrames++;
+                if (confirmedFrames >= 2) { turnConfirmed = true; break; }
+              } else {
+                confirmedFrames = 0;
+              }
+            }
+          }
+          await sleep(CONFIG.STAGE2_INTERVAL_MS);
+        }
+
+        if (myToken !== verifyToken) return;
+        if (!turnConfirmed) {
+          playTone(220, 260, "sawtooth");
+          setPrompt("Head Turn Not Detected", "Liveness check timed out — please try again", "err");
+          resetTimer = setTimeout(resetToIdle, CONFIG.RESET_DELAY_MS);
+          return;
+        }
+      }
+
+      setPrompt("Recording " + selectedAction + "...", emp.name, "scan");
+      const clientTimestamp = new Date().toISOString();
+      try {
+        if (!navigator.onLine) throw new Error("Offline");
+        const resp = await sendPunchToServer({
+          type: "kiosk_punch",
+          key: KIOSK_SECRET,
+          stationId: STATION_ID,
+          employeeId: emp.id,
+          fullName: emp.name,
+          action: selectedAction,
+          matchDistance: Number(matchedDistance.toFixed(3)),
+          offlineQueued: false,
+          clientTimestamp
+        });
+        if (resp.ok) {
+          playTone(880, 120);
+          setTimeout(() => playTone(1175, 160), 110);
+          setPrompt(emp.name + " — Clocked " + resp.action, "Recorded at " + resp.timestamp + " (" + resp.stationName + ")", "ok");
+        } else {
+          playTone(240, 260, "sawtooth");
+          setPrompt("Punch Rejected", resp.error || "Server rejected punch", "err");
+        }
+      } catch (_) {
+        await dbEnqueuePunch({
+          stationId: STATION_ID,
+          employeeId: emp.id,
+          fullName: emp.name,
+          action: selectedAction,
+          matchDistance: Number(matchedDistance.toFixed(3)),
+          clientTimestamp
+        });
+        await updateQueueBadge();
+        playTone(740, 150);
+        setPrompt(emp.name + " — Saved Offline (" + selectedAction + ")", "Wi-Fi unavailable. Queued for auto-sync.", "offline-ok");
+      }
+      resetTimer = setTimeout(resetToIdle, CONFIG.RESET_DELAY_MS);
+    }
+
+    function openSetupModal() {
+      el.setupStation.value = STATION_ID;
+      el.setupSecret.value = KIOSK_SECRET;
+      el.setupModal.classList.add("open");
+    }
+
+    async function boot() {
+      setInterval(() => { el.clock.textContent = new Date().toLocaleTimeString([], { hour12: false }); }, 1000);
+      el.clock.textContent = new Date().toLocaleTimeString([], { hour12: false });
+      el.stationPill.textContent = "STATION: " + (STATION_ID || "NOT SET");
+      setAction(selectedAction);
+      updateNetworkBadge();
+
+      el.btnIn.addEventListener("click", () => { setAction("IN"); el.empIdInput.focus(); });
+      el.btnOut.addEventListener("click", () => { setAction("OUT"); el.empIdInput.focus(); });
+      el.verifyBtn.addEventListener("click", startVerification);
+      el.cancelBtn.addEventListener("click", resetToIdle);
+      el.setupBtn.addEventListener("click", openSetupModal);
+      el.stationPill.addEventListener("click", openSetupModal);
+
+      el.saveSetupBtn.addEventListener("click", async () => {
+        STATION_ID = el.setupStation.value.trim();
+        KIOSK_SECRET = el.setupSecret.value.trim();
+        localStorage.setItem("kvku_station_id", STATION_ID);
+        localStorage.setItem("kvku_kiosk_secret", KIOSK_SECRET);
+        el.stationPill.textContent = "STATION: " + (STATION_ID || "NOT SET");
+        el.setupModal.classList.remove("open");
+        const ok = await syncStaffFromServer();
+        if (ok) resetToIdle();
+      });
+
+      el.syncBtn.addEventListener("click", async () => {
+        el.syncBtn.textContent = "Syncing...";
+        const ok = await syncStaffFromServer();
+        await flushOfflineQueue();
+        el.syncBtn.textContent = "Sync Now";
+        if (ok && !isVerifying) resetToIdle();
+      });
+
+      el.keypad.addEventListener("click", (e) => {
+        const key = e.target.dataset.k;
+        if (!key || isVerifying) return;
+        if (key === "CLR") el.empIdInput.value = "";
+        else if (key === "DEL") el.empIdInput.value = el.empIdInput.value.slice(0, -1);
+        else el.empIdInput.value += key;
+        el.empIdInput.focus();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (el.setupModal.classList.contains("open")) return;
+        if (e.key === "Escape") { resetToIdle(); return; }
+        if (isVerifying) return;
+        if (e.key === "Enter") { e.preventDefault(); startVerification(); }
+        else if (e.key === "+") { e.preventDefault(); setAction("IN"); }
+        else if (e.key === "-") { e.preventDefault(); setAction("OUT"); }
+        else if (document.activeElement !== el.empIdInput && /^[a-zA-Z0-9]$/.test(e.key)) el.empIdInput.focus();
+      });
+
+      window.addEventListener("online", () => { updateNetworkBadge(); flushOfflineQueue(); syncStaffFromServer(); });
+      window.addEventListener("offline", updateNetworkBadge);
+
+      if (!STATION_ID || !KIOSK_SECRET) openSetupModal();
+
+      try {
+        const cached = await dbLoadEmployees();
+        loadStaffIntoMemory(cached);
+        await updateQueueBadge();
+
+        setPrompt("Starting Kiosk...", "Initializing webcam and AI models");
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15, max: 20 }, facingMode: "user" },
+          audio: false
+        });
+        el.video.srcObject = stream;
+        await el.video.play();
+
+        while (typeof faceapi === "undefined") await sleep(100);
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(CONFIG.MODEL_URL),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(CONFIG.MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(CONFIG.MODEL_URL)
+        ]);
+        modelsReady = true;
+
+        const synced = await syncStaffFromServer();
+        setInterval(syncStaffFromServer, CONFIG.STAFF_SYNC_INTERVAL_MS);
+        setInterval(flushOfflineQueue, CONFIG.QUEUE_FLUSH_INTERVAL_MS);
+        flushOfflineQueue();
+        if (synced || staffMap.size > 0 || !STATION_ID || !KIOSK_SECRET) {
+          resetToIdle();
+        }
+      } catch (err) {
+        console.error(err);
+        setPrompt("Startup Error", err.message || "Allow webcam access and check HTTPS", "err");
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>

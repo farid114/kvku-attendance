@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KVKU HR Face Enrollment</title>
+  <script src="config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --primary: #3b82f6; --green: #16a34a; --red: #dc2626; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+    .container { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    h1 { font-size: 1.5rem; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .auth-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .field { flex: 1; min-width: 200px; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.98rem;
+    }
+    button {
+      padding: 11px 18px; border-radius: 8px; border: none; font-weight: 700;
+      font-size: 0.95rem; cursor: pointer; background: var(--primary); color: #fff;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.green { background: var(--green); }
+    button.secondary { background: #334155; }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .cam-box {
+      position: relative; background: #020617; border-radius: 10px; overflow: hidden;
+      aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .oval {
+      position: absolute; width: 200px; height: 245px; border: 3px dashed rgba(148,163,184,0.55);
+      border-radius: 50%; pointer-events: none;
+    }
+    .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .thumb {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      aspect-ratio: 4/3; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; overflow: hidden; font-size: 0.78rem; color: var(--muted); text-align: center; padding: 6px;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb.done { border-color: #22c55e; }
+    .status {
+      margin-top: 12px; padding: 12px; border-radius: 8px; background: #0f172a;
+      border: 1px solid var(--border); font-size: 0.92rem;
+    }
+    .status.ok { border-color: #22c55e; color: #86efac; }
+    .status.err { border-color: #ef4444; color: #fca5a5; }
+    .emp-list { max-height: 290px; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .emp-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 8px; background: #0f172a; border: 1px solid var(--border);
+      cursor: pointer; font-size: 0.9rem;
+    }
+    .emp-item:hover { border-color: var(--primary); }
+    .emp-item.selected { border-color: var(--primary); background: rgba(59,130,246,0.16); }
+    .tag { font-size: 0.74rem; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    .tag.yes { background: rgba(34,197,94,0.2); color: #86efac; }
+    .tag.no { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>HR Admin — Employee Face Enrollment</h1>
+      <span id="modelBadge" style="color:#94a3b8;font-size:0.88rem;">Loading AI models...</span>
+    </header>
+
+    <div class="card">
+      <div class="auth-row">
+        <div class="field">
+          <label for="adminSecret">Admin Secret (matches ADMIN_SECRET in Code.gs)</label>
+          <input id="adminSecret" type="password" placeholder="Enter ADMIN_SECRET" />
+        </div>
+        <button id="loadBtn" type="button">Load Employees from Sheet</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <label for="searchBox">Select Employee to Enroll (<span id="counts">0 loaded</span>)</label>
+        <input id="searchBox" type="text" placeholder="Search by name, ID, or department..." />
+        <div class="emp-list" id="empList">
+          <div style="color:#94a3b8;font-size:0.88rem;padding:12px;">Enter Admin Secret above and click "Load Employees from Sheet".</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="selectedLabel" style="font-weight:700;margin-bottom:10px;">No employee selected</div>
+        <div class="cam-box">
+          <video id="video" autoplay muted playsinline></video>
+          <div class="oval"></div>
+        </div>
+
+        <div class="thumbs">
+          <div class="thumb" id="t0">1. Look Straight</div>
+          <div class="thumb" id="t1">2. Slight Angle</div>
+          <div class="thumb" id="t2">3. Natural / Glasses</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="captureBtn" type="button" disabled>Capture Snapshot (0/3)</button>
+          <button id="clearBtn" class="secondary" type="button" disabled>Retake</button>
+          <button id="saveBtn" class="green" type="button" disabled>Save to Google Sheet</button>
+        </div>
+
+        <div class="status" id="statusBox">Waiting for AI models and employee selection...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHARED = window.ATTENDANCE_CONFIG || {};
+    const SCRIPT_URL = SHARED.SCRIPT_URL || "";
+    const MODEL_URL = SHARED.MODEL_URL || "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+
+    let modelsReady = false;
+    let employees = [];
+    let selectedEmp = null;
+    let capturedDescriptors = [];
+
+    const el = {
+      modelBadge: document.getElementById("modelBadge"),
+      adminSecret: document.getElementById("adminSecret"),
+      loadBtn: document.getElementById("loadBtn"),
+      searchBox: document.getElementById("searchBox"),
+      counts: document.getElementById("counts"),
+      empList: document.getElementById("empList"),
+      selectedLabel: document.getElementById("selectedLabel"),
+      video: document.getElementById("video"),
+      captureBtn: document.getElementById("captureBtn"),
+      clearBtn: document.getElementById("clearBtn"),
+      saveBtn: document.getElementById("saveBtn"),
+      statusBox: document.getElementById("statusBox"),
+      thumbs: [document.getElementById("t0"), document.getElementById("t1"), document.getElementById("t2")]
+    };
+
+    const labels = ["1. Look Straight", "2. Slight Angle", "3. Natural / Glasses"];
+
+    function setStatus(msg, cls = "") {
+      el.statusBox.textContent = msg;
+      el.statusBox.className = "status" + (cls ? " " + cls : "");
+    }
+
+    function resetCaptures() {
+      capturedDescriptors = [];
+      el.thumbs.forEach((t, i) => {
+        t.className = "thumb";
+        t.innerHTML = labels[i];
+      });
+      updateButtons();
+    }
+
+    function updateButtons() {
+      const canCapture = modelsReady && selectedEmp && capturedDescriptors.length < 3;
+      el.captureBtn.disabled = !canCapture;
+      el.captureBtn.textContent = "Capture Snapshot (" + capturedDescriptors.length + "/3)";
+      el.clearBtn.disabled = capturedDescriptors.length === 0;
+      el.saveBtn.disabled = !selectedEmp || capturedDescriptors.length < 3;
+    }
+
+    function renderList() {
+      const q = el.searchBox.value.trim().toLowerCase();
+      const filtered = employees.filter(e =>
+        e.id.toLowerCase().includes(q) ||
+        e.name.toLowerCase().includes(q) ||
+        e.department.toLowerCase().includes(q)
+      );
+      const enrolledTotal = employees.filter(e => e.enrolledCount > 0).length;
+      el.counts.textContent = enrolledTotal + "/" + employees.length + " enrolled";
+
+      el.empList.innerHTML = "";
+      if (filtered.length === 0) {
+        el.empList.innerHTML = '<div style="color:#94a3b8;padding:12px;">No matching employees.</div>';
+        return;
+      }
+
+      for (const emp of filtered) {
+        const div = document.createElement("div");
+        div.className = "emp-item" + (selectedEmp && selectedEmp.id === emp.id ? " selected" : "");
+        div.innerHTML = `
+          <div>
+            <strong>${emp.name}</strong> <span style="color:#94a3b8">(${emp.id})</span>
+            <div style="font-size:0.78rem;color:#94a3b8">${emp.department || "General"} • ${emp.status}</div>
+          </div>
+          <span class="tag ${emp.enrolledCount > 0 ? "yes" : "no"}">
+            ${emp.enrolledCount > 0 ? "Enrolled (" + emp.enrolledCount + ")" : "Not Enrolled"}
+          </span>
+        `;
+        div.addEventListener("click", () => {
+          selectedEmp = emp;
+          el.selectedLabel.textContent = "Enrolling: " + emp.name + " (" + emp.id + ")";
+          resetCaptures();
+          renderList();
+          setStatus("Position " + emp.name + " in front of the camera and take 3 snapshots.");
+        });
+        el.empList.appendChild(div);
+      }
+    }
+
+    el.loadBtn.addEventListener("click", async () => {
+      const secret = el.adminSecret.value.trim();
+      if (!secret) { setStatus("Please enter ADMIN_SECRET first.", "err"); return; }
+      setStatus("Loading employees from Google Sheets...");
+      try {
+        const url = SCRIPT_URL + "?action=admin_list&adminKey=" + encodeURIComponent(secret);
+        const res = await fetch(url, { redirect: "follow" });
+        const json = await res.json();
+        if (!json.ok) { setStatus(json.error || "Failed to load employees", "err"); return; }
+        employees = json.employees || [];
+        renderList();
+        setStatus("Loaded " + employees.length + " employees. Click an employee to enroll.", "ok");
+      } catch (err) {
+        setStatus("Network error: " + err.message, "err");
+      }
+    });
+
+    el.searchBox.addEventListener("input", renderList);
+
+    el.captureBtn.addEventListener("click", async () => {
+      if (!modelsReady || !selectedEmp || capturedDescriptors.length >= 3) return;
+      el.captureBtn.disabled = true;
+      setStatus("Detecting face...");
+
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      const result = await faceapi.detectSingleFace(el.video, opts).withFaceLandmarks(true).withFaceDescriptor();
+
+      if (!result) {
+        setStatus("No clear face detected. Ensure good lighting and center face in the oval.", "err");
+        updateButtons();
+        return;
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 160; canvas.height = 120;
+      const ctx = canvas.getContext("2d");
+      ctx.translate(160, 0); ctx.scale(-1, 1);
+      ctx.drawImage(el.video, 0, 0, 160, 120);
+
+      const idx = capturedDescriptors.length;
+      const compactVector = Array.from(result.descriptor).map(n => Number(n.toFixed(5)));
+      capturedDescriptors.push(compactVector);
+
+      el.thumbs[idx].className = "thumb done";
+      el.thumbs[idx].innerHTML = '<img src="' + canvas.toDataURL("image/jpeg", 0.7) + '" />';
+
+      if (capturedDescriptors.length < 3) {
+        setStatus("Snapshot " + (idx + 1) + " captured! Next: " + labels[idx + 1], "ok");
+      } else {
+        setStatus("All 3 snapshots captured! Click 'Save to Google Sheet'.", "ok");
+      }
+      updateButtons();
+    });
+
+    el.clearBtn.addEventListener("click", () => {
+      resetCaptures();
+      setStatus("Snapshots cleared. Ready to retake.");
+    });
+
+    el.saveBtn.addEventListener("click", async () => {
+      const secret = el.adminSecret.value.trim();
+      if (!secret || !selectedEmp || capturedDescriptors.length < 3) return;
+      el.saveBtn.disabled = true;
+      setStatus("Saving face descriptors to Google Sheets...");
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          redirect: "follow",
+          body: JSON.stringify({
+            type: "enroll",
+            adminKey: secret,
+            employeeId: selectedEmp.id,
+            descriptors: capturedDescriptors
+          })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          selectedEmp.enrolledCount = capturedDescriptors.length;
+          renderList();
+          resetCaptures();
+          setStatus(json.message + " — Ready for next employee!", "ok");
+        } else {
+          setStatus("Save failed: " + (json.error || "Unknown error"), "err");
+          updateButtons();
+        }
+      } catch (err) {
+        setStatus("Network error: " + err.message, "err");
+        updateButtons();
+      }
+    });
+
+    async function boot() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+          audio: false
+        });
+        el.video.srcObject = stream;
+        await el.video.play();
+
+        while (typeof faceapi === "undefined") await new Promise(r => setTimeout(r, 100));
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        modelsReady = true;
+        el.modelBadge.textContent = "AI Models Ready";
+        el.modelBadge.style.color = "#4ade80";
+        setStatus("AI models ready. Enter Admin Secret to load employees.");
+        updateButtons();
+      } catch (err) {
+        setStatus("Camera/Model error: " + err.message, "err");
+      }
+    }
+    boot();
+  </script>
+</body>
+</html>
