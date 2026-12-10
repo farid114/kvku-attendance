@@ -192,36 +192,69 @@
       border-radius: 10px; padding: 11px 13px; font-size: 0.82rem; color: var(--muted); line-height: 1.45;
     }
 
-    /* Print-only formal header & signature footer */
+    /* Print-only formal header, 2-col timesheet grid & signature footer */
     .print-only { display: none; }
+    .print-emp-grid { display: none; }
     .sig-grid {
       display: none; grid-template-columns: repeat(3, 1fr); gap: 28px;
-      margin-top: 34px; padding-top: 12px; page-break-inside: avoid;
+      margin-top: 20px; padding-top: 8px; page-break-inside: avoid;
     }
-    .sig-box { display: flex; flex-direction: column; gap: 38px; font-size: 0.82rem; color: #111; }
-    .sig-line { border-top: 1px solid #333; padding-top: 5px; }
+    .sig-box { display: flex; flex-direction: column; gap: 30px; font-size: 0.78rem; color: #111; }
+    .sig-line { border-top: 1px solid #333; padding-top: 4px; }
 
     @media print {
-      @page { size: A4; margin: 12mm; }
-      body { background: #fff; color: #000; padding: 0; font-size: 11px; }
-      .container { max-width: 100%; gap: 10px; }
-      .no-print, .portal-nav, .toolbar, .mode-switch, .modal-bg { display: none !important; }
-      .print-only { display: block; margin-bottom: 6px; font-size: 0.88rem; color: #222; text-align: center; }
-      .sig-grid { display: grid; }
+      @page { size: A4 landscape; margin: 7mm 8mm; }
+      html, body { background: #fff !important; color: #000 !important; padding: 0; margin: 0; font-size: 10px; min-height: auto; }
+      .container { max-width: 100%; gap: 6px; }
+      #portalWrap, #tab-daily, #tab-monthly { gap: 6px !important; }
+      .no-print, .portal-nav, .toolbar, .mode-switch, .modal-bg, .emp-banner, .meta-line, .title-bar p { display: none !important; }
+      .print-only { display: block; margin-bottom: 2px; font-size: 0.92rem; font-weight: 600; color: #111; text-align: center; }
+      .logo-header { margin-bottom: 0; }
       .logo-badge { box-shadow: none; padding: 0; background: transparent; }
-      .logo-badge img { height: 42px; }
-      .title-bar h1 { font-size: 1.25rem; color: #000; }
-      .title-bar p { color: #333; font-size: 0.82rem; }
-      .card, .kpi, .emp-banner { background: #fff; border: 1px solid #bbb; color: #000; padding: 10px; border-radius: 6px; }
-      .kpi-grid { gap: 8px; }
-      .kpi .val { font-size: 1.3rem; color: #000 !important; }
-      .kpi .label, .kpi .sub, .emp-banner p, .meta-line { color: #333; }
-      .table-wrap { border: 1px solid #777; border-radius: 4px; overflow: visible; }
-      table { font-size: 0.78rem; }
-      thead th { background: #eee !important; color: #000; border-bottom: 1px solid #777; padding: 6px 8px; }
-      tbody td { border-bottom: 1px solid #ccc; color: #000; padding: 5px 8px; }
-      tbody tr.weekend-row { background: #f5f5f5 !important; color: #555; }
-      .pill { border: 1px solid #666; background: none !important; color: #000 !important; padding: 1px 6px; font-size: 0.7rem; }
+      .logo-badge img { height: 34px; }
+      .title-bar h1 { font-size: 1.15rem; margin-bottom: 0; color: #000; }
+      .card { background: #fff; border: none; color: #000; padding: 0; border-radius: 0; }
+      .kpi-grid {
+        display: grid !important;
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 8px !important;
+        margin-bottom: 2px;
+      }
+      .kpi {
+        background: #fff; border: 1px solid #999; color: #000;
+        padding: 5px 10px; border-radius: 5px; gap: 1px;
+        flex-direction: row; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+      }
+      .kpi .label { font-size: 0.72rem; color: #333; font-weight: 700; }
+      .kpi .val { font-size: 1.15rem; color: #000 !important; }
+      .kpi .sub { width: 100%; font-size: 0.7rem; color: #444; }
+      .table-wrap { border: 1px solid #666; border-radius: 3px; overflow: visible; }
+      table { width: 100%; font-size: 0.76rem; border-collapse: collapse; }
+      thead th {
+        background: #e9eef5 !important; color: #000; border-bottom: 1px solid #666;
+        padding: 4px 6px; font-size: 0.7rem; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+      }
+      tbody td { border-bottom: 1px solid #ccc; color: #000; padding: 3px 6px; line-height: 1.2; }
+      tbody tr.weekend-row { background: #f3f4f6 !important; color: #555; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .mono { font-size: 0.74rem; white-space: nowrap; }
+      .pill {
+        border: 1px solid #666; background: none !important; color: #000 !important;
+        padding: 1px 5px; font-size: 0.66rem; font-weight: 700;
+      }
+      /* Side-by-side 2-column 31-day layout for Individual Monthly Timesheet (fits 1 A4 Landscape page) */
+      #monthlyEmpTableWrap { display: none !important; }
+      .print-emp-grid:not(.hidden) {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        align-items: start;
+      }
+      .print-emp-grid table { font-size: 0.72rem; }
+      .print-emp-grid thead th { padding: 3.5px 5px; font-size: 0.67rem; }
+      .print-emp-grid tbody td { padding: 2.5px 5px; line-height: 1.18; }
+      .print-emp-grid .col-station { max-width: 115px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.68rem; color: #333; }
+      .sig-grid { display: grid; margin-top: 14px; padding-top: 4px; }
+      .sig-box { gap: 26px; font-size: 0.74rem; }
     }
   </style>
 </head>
@@ -473,6 +506,42 @@
                 <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">Select an employee to view their monthly timesheet.</td></tr>
               </tbody>
             </table>
+          </div>
+
+          <!-- Print-only Side-by-Side 2-Column Layout (Days 1-16 | Days 17-31) for 1-Page A4 Landscape -->
+          <div class="print-emp-grid hidden" id="monthlyEmpPrintGrid">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>In</th>
+                    <th>Out</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th>Station</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyEmpPrintLeft"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>In</th>
+                    <th>Out</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th>Station</th>
+                  </tr>
+                </thead>
+                <tbody id="monthlyEmpPrintRight"></tbody>
+              </table>
+            </div>
           </div>
 
           <div class="sig-grid">
@@ -857,6 +926,9 @@
       monthlyDeptTbody: document.getElementById("monthlyDeptTbody"),
       monthlyEmpTableWrap: document.getElementById("monthlyEmpTableWrap"),
       monthlyEmpTbody: document.getElementById("monthlyEmpTbody"),
+      monthlyEmpPrintGrid: document.getElementById("monthlyEmpPrintGrid"),
+      monthlyEmpPrintLeft: document.getElementById("monthlyEmpPrintLeft"),
+      monthlyEmpPrintRight: document.getElementById("monthlyEmpPrintRight"),
       sigLeftTitle: document.getElementById("sigLeftTitle"),
 
       logsPrintMeta: document.getElementById("logsPrintMeta"),
@@ -1176,6 +1248,7 @@
       el.monthlyEmpBanner.classList.toggle("hidden", !isEmp);
       el.monthlyDeptTableWrap.classList.toggle("hidden", isEmp);
       el.monthlyEmpTableWrap.classList.toggle("hidden", !isEmp);
+      el.monthlyEmpPrintGrid.classList.toggle("hidden", !isEmp);
       el.sigLeftTitle.textContent = isEmp ? "Employee Acknowledgement:" : "Prepared by (HR Officer):";
 
       if (isEmp) {
@@ -1355,6 +1428,8 @@
         el.empBannerName.textContent = "No Employee Selected";
         el.empBannerDetails.textContent = "Choose an employee from the dropdown above to generate their monthly timesheet.";
         el.monthlyEmpTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:22px;">Select an employee above.</td></tr>';
+        el.monthlyEmpPrintLeft.innerHTML = "";
+        el.monthlyEmpPrintRight.innerHTML = "";
         currentMonthlyEmpRows = [];
         return;
       }
@@ -1420,16 +1495,19 @@
       el.mkpi4Val.textContent = daysAbsent;
       el.mkpi4Sub.textContent = "Mon–Fri with no clock-in";
 
-      el.monthlyPrintMeta.textContent = `Individual Monthly Attendance Timesheet (${meta.label}) • Employee: ${emp.name} (${emp.id}) • Dept: ${emp.department || "-"} • Generated: ${new Date().toLocaleString()}`;
+      el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • Dept: ${emp.department || "General"} • Work Start: ${workStartTime}`;
       el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
       el.monthlyHint.textContent = "Use Print / Save PDF for official filing and signatures.";
 
-      el.monthlyEmpTbody.innerHTML = rows.map(r => {
+      const renderEmpRow = (r, compact) => {
         let cls = "gray";
         if (r.status === "On Time") cls = "green";
         else if (r.status === "Late") cls = "amber";
         else if (r.status === "Absent") cls = "red";
         else if (r.status === "Weekend Duty") cls = "blue";
+        const stationTd = compact
+          ? `<td class="col-station">${esc(r.stations)}</td>`
+          : `<td style="font-size:0.8rem;color:#94a3b8;">${esc(r.stations)}</td>`;
         return `
           <tr class="${r.isWeekend ? "weekend-row" : ""}">
             <td class="mono"><strong>${esc(r.date)}</strong></td>
@@ -1438,10 +1516,15 @@
             <td class="mono">${esc(r.lastOut)}</td>
             <td class="mono">${esc(r.totalHours)}</td>
             <td><span class="pill ${cls}">${esc(r.status)}</span></td>
-            <td style="font-size:0.8rem;color:#94a3b8;">${esc(r.stations)}</td>
+            ${stationTd}
           </tr>
         `;
-      }).join("");
+      };
+
+      el.monthlyEmpTbody.innerHTML = rows.map(r => renderEmpRow(r, false)).join("");
+      const splitIdx = Math.ceil(rows.length / 2); // 16 for 31 days (Days 1-16 left, Days 17-31 right)
+      el.monthlyEmpPrintLeft.innerHTML = rows.slice(0, splitIdx).map(r => renderEmpRow(r, true)).join("");
+      el.monthlyEmpPrintRight.innerHTML = rows.slice(splitIdx).map(r => renderEmpRow(r, true)).join("");
     }
 
     // ================= TAB 3: ATTENDANCE LOGS =================
@@ -1846,7 +1929,53 @@
     el.monthlySearch.addEventListener("input", renderMonthlyReport);
     el.monthlyWorkDays.addEventListener("input", renderMonthlyReport);
 
-    el.printMonthlyBtn.addEventListener("click", () => window.print());
+    const DEFAULT_PAGE_TITLE = "KVKU HR / Admin Portal";
+    function sanitizeFilename(name) {
+      return String(name || DEFAULT_PAGE_TITLE)
+        .replace(/[\\/:*?"<>|]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getCurrentPrintTitle() {
+      if (activeTab === "monthly") {
+        const ym = el.monthlyPicker.value;
+        const monthLabel = ym ? getMonthMeta(ym).label : "";
+        if (monthlyMode === "employee") {
+          const empId = el.monthlyEmpSelect.value;
+          const emp = employees.find(e => e.id === empId);
+          if (emp) {
+            return sanitizeFilename(`${emp.name} - ${monthLabel} Attendance`);
+          }
+          return sanitizeFilename(`Monthly Attendance - ${monthLabel}`);
+        } else {
+          const deptLabel = el.monthlyDept.value || "All Departments";
+          return sanitizeFilename(`Monthly Attendance - ${deptLabel} - ${monthLabel}`);
+        }
+      }
+      if (activeTab === "daily") {
+        const deptLabel = el.dailyDept.value || "All Departments";
+        return sanitizeFilename(`Daily Attendance - ${deptLabel} - ${el.dailyDate.value}`);
+      }
+      if (activeTab === "logs") {
+        return sanitizeFilename(`Attendance Logs - ${el.logFrom.value} to ${el.logTo.value}`);
+      }
+      return DEFAULT_PAGE_TITLE;
+    }
+
+    function triggerNamedPrint() {
+      document.title = getCurrentPrintTitle();
+      window.print();
+    }
+
+    window.addEventListener("beforeprint", () => {
+      document.title = getCurrentPrintTitle();
+    });
+    window.addEventListener("afterprint", () => {
+      document.title = DEFAULT_PAGE_TITLE;
+    });
+
+    el.printMonthlyBtn.addEventListener("click", triggerNamedPrint);
     el.exportMonthlyBtn.addEventListener("click", () => {
       const ym = el.monthlyPicker.value || "month";
       if (monthlyMode === "dept") {
@@ -1859,9 +1988,9 @@
       } else {
         const empId = el.monthlyEmpSelect.value || "employee";
         const emp = employees.find(e => e.id === empId);
-        const empSlug = ((emp ? emp.name : empId)).replace(/[^a-zA-Z0-9_-]+/g, "_");
+        const empSlug = ((emp ? emp.name : empId)).replace(/[\\/:*?"<>|]+/g, "").trim();
         downloadCSV(
-          `KVKU_Monthly_Timesheet_${ym}_${empId}_${empSlug}.csv`,
+          `${empSlug} - ${ym} Attendance.csv`,
           ["Date", "Day", "Employee_ID", "Full_Name", "Department", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Station_Source"],
           currentMonthlyEmpRows.map(r => [r.date, r.dayName, emp ? emp.id : empId, emp ? emp.name : "", emp ? emp.department : "", r.firstIn, r.lastOut, r.totalHours, r.status, r.stations])
         );
@@ -1925,8 +2054,8 @@
     el.closeModalBtn.addEventListener("click", () => el.detailModal.classList.remove("open"));
     el.detailModal.addEventListener("click", (e) => { if (e.target === el.detailModal) el.detailModal.classList.remove("open"); });
 
-    el.printDailyBtn.addEventListener("click", () => window.print());
-    el.printLogsBtn.addEventListener("click", () => window.print());
+    el.printDailyBtn.addEventListener("click", triggerNamedPrint);
+    el.printLogsBtn.addEventListener("click", triggerNamedPrint);
 
     el.exportDailyBtn.addEventListener("click", () => {
       const dept = el.dailyDept.value;
