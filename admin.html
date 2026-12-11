@@ -72,6 +72,14 @@
     }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .nav-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .role-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; white-space: nowrap;
+      background: rgba(59,130,246,0.18); color: #93c5fd; border: 1px solid rgba(59,130,246,0.4);
+    }
+    .role-badge.hr {
+      background: rgba(20,184,166,0.18); color: #5eead4; border-color: rgba(20,184,166,0.45);
+    }
 
     /* Mode Switcher inside Monthly Report */
     .mode-switch {
@@ -290,14 +298,21 @@
       <p>Kolej Vokasional Kuching — Attendance Review, Monthly Reports &amp; Staff Management</p>
     </div>
 
-    <!-- Step 1: Admin Sign-In -->
+    <!-- Step 1: Admin / HR Sign-In -->
     <section class="card login-card" id="loginCard">
-      <p style="font-size:0.9rem;color:#94a3b8;">Sign in with the HR Admin Secret to view attendance reports, print monthly records, and manage staff without accessing the database backend.</p>
+      <p style="font-size:0.9rem;color:#94a3b8;">Select your account and enter its password to access attendance reports, leave approvals, and staff management.</p>
       <div>
-        <label for="adminSecret">Admin Secret</label>
-        <input id="adminSecret" type="password" placeholder="Enter Admin Secret" autocomplete="current-password" />
+        <label for="adminRoleSelect">Account</label>
+        <select id="adminRoleSelect">
+          <option value="HR_ADMIN">HR Personnel</option>
+          <option value="SUPER_ADMIN">System Admin</option>
+        </select>
       </div>
-      <button id="loginBtn" type="button">Sign In to Admin Portal</button>
+      <div>
+        <label for="adminSecret">Password</label>
+        <input id="adminSecret" type="password" placeholder="Enter Password" autocomplete="current-password" />
+      </div>
+      <button id="loginBtn" type="button">Sign In to Portal</button>
       <div style="text-align:center;">
         <a href="index.html" style="color:#94a3b8;font-size:0.84rem;">← Back to Home Menu</a>
       </div>
@@ -316,6 +331,7 @@
           <button class="tab-btn" data-tab="holidays" type="button">Public Holidays</button>
         </div>
         <div class="nav-actions">
+          <span class="role-badge hidden" id="activeRoleBadge">HR Personnel</span>
           <a class="btn green" href="enroll.html">Face Enrollment</a>
           <button class="secondary" id="refreshBtn" type="button">Refresh</button>
           <button class="danger" id="logoutBtn" type="button">Sign Out</button>
@@ -1186,6 +1202,8 @@
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
 
     let adminKey = sessionStorage.getItem("kvku_admin_secret") || "";
+    let adminRole = sessionStorage.getItem("kvku_admin_role") || "";
+    let activeActorLabel = "";
     let activeTab = "daily";
     let monthlyMode = "dept";
     let workStartTime = "08:00:00";
@@ -1215,7 +1233,9 @@
 
     const el = {
       loginCard: document.getElementById("loginCard"),
+      adminRoleSelect: document.getElementById("adminRoleSelect"),
       adminSecret: document.getElementById("adminSecret"),
+      activeRoleBadge: document.getElementById("activeRoleBadge"),
       loginBtn: document.getElementById("loginBtn"),
       loginStatus: document.getElementById("loginStatus"),
       portalWrap: document.getElementById("portalWrap"),
@@ -1443,12 +1463,21 @@
       el.portalStatus.className = "status no-print" + (cls ? " " + cls : "");
     }
 
-    async function fetchAdminReport(fromDate, toDate) {
+    async function fetchAdminReport(fromDate, toDate, roleOverride = "") {
       let url = SCRIPT_URL + "?action=admin_report&adminKey=" + encodeURIComponent(adminKey);
+      const roleToSend = roleOverride || adminRole;
+      if (roleToSend) url += "&role=" + encodeURIComponent(roleToSend);
       if (fromDate) url += "&from=" + encodeURIComponent(fromDate);
       if (toDate) url += "&to=" + encodeURIComponent(toDate);
       const res = await fetch(url, { redirect: "follow" });
       return await res.json();
+    }
+
+    function updateRoleBadge(role, label) {
+      adminRole = role || adminRole;
+      activeActorLabel = label || (adminRole === "HR_ADMIN" ? "HR Personnel" : "System Admin");
+      el.activeRoleBadge.textContent = activeActorLabel;
+      el.activeRoleBadge.className = "role-badge" + (adminRole === "HR_ADMIN" ? " hr" : "");
     }
 
     async function postAdminAction(payload) {
@@ -2853,21 +2882,29 @@
       }
     }
 
-    async function attemptSignIn(secret, silent = false) {
-      if (!secret) { if (!silent) setLoginStatus("Please enter the Admin Secret.", "err"); return; }
+    async function attemptSignIn(secret, silent = false, expectedRole = "") {
+      if (!secret) { if (!silent) setLoginStatus("Please enter your password.", "err"); return; }
+      const chosenRole = expectedRole || (silent ? adminRole : el.adminRoleSelect.value);
       el.loginBtn.disabled = true;
-      if (!silent) setLoginStatus("Verifying Admin Secret...");
+      if (!silent) setLoginStatus("Verifying credentials...");
       try {
         adminKey = secret;
-        const json = await fetchAdminReport("", "");
+        const json = await fetchAdminReport("", "", chosenRole);
         if (!json.ok) {
           adminKey = "";
+          adminRole = "";
           sessionStorage.removeItem("kvku_admin_secret");
-          setLoginStatus(json.error || "Invalid Admin Secret", "err");
+          sessionStorage.removeItem("kvku_admin_role");
+          setLoginStatus(json.error || "Invalid password for selected account", "err");
           el.loginBtn.disabled = false;
           return;
         }
+        const resolvedRole = json.actorRole || chosenRole || "SUPER_ADMIN";
+        const resolvedLabel = json.actorLabel || (resolvedRole === "HR_ADMIN" ? "HR Personnel" : "System Admin");
         sessionStorage.setItem("kvku_admin_secret", secret);
+        sessionStorage.setItem("kvku_admin_role", resolvedRole);
+        localStorage.setItem("kvku_last_admin_account", resolvedRole);
+        updateRoleBadge(resolvedRole, resolvedLabel);
         serverToday = json.today;
         workStartTime = json.workStartTime || "08:00:00";
         employees = json.employees || [];
@@ -2999,8 +3036,12 @@
 
     el.logoutBtn.addEventListener("click", () => {
       adminKey = "";
+      adminRole = "";
+      activeActorLabel = "";
       loadedMonthKey = "";
       sessionStorage.removeItem("kvku_admin_secret");
+      sessionStorage.removeItem("kvku_admin_role");
+      el.activeRoleBadge.className = "role-badge hidden";
       el.adminSecret.value = "";
       el.loginBtn.disabled = false;
       el.loginStatus.className = "status hidden";
@@ -3128,9 +3169,14 @@
     el.deleteLeaveModal.addEventListener("click", (e) => { if (e.target === el.deleteLeaveModal) closeDeleteLeaveModal(); });
     el.confirmDeleteLeaveBtn.addEventListener("click", submitDeleteLeave);
 
+    const savedAccount = localStorage.getItem("kvku_last_admin_account");
+    if (savedAccount && (savedAccount === "HR_ADMIN" || savedAccount === "SUPER_ADMIN")) {
+      el.adminRoleSelect.value = savedAccount;
+    }
+
     if (adminKey) {
       el.adminSecret.value = adminKey;
-      attemptSignIn(adminKey, true);
+      attemptSignIn(adminKey, true, adminRole);
     }
   </script>
 </body>
