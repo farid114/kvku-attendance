@@ -157,6 +157,7 @@
     .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
     .pill.purple { background: rgba(168,85,247,0.22); color: #d8b4fe; }
     .pill.teal { background: rgba(20,184,166,0.2); color: #5eead4; }
+    .pill.indigo { background: rgba(99,102,241,0.24); color: #a5b4fc; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
     .holiday-banner {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
@@ -325,6 +326,7 @@
           <button class="ftab" data-filter="ontime" type="button">On Time</button>
           <button class="ftab" data-filter="late" type="button">Late</button>
           <button class="ftab" data-filter="onleave" type="button">On Leave</button>
+          <button class="ftab" data-filter="outstation" type="button">Outstation</button>
           <button class="ftab" data-filter="absent" type="button">Not Clocked In</button>
         </div>
 
@@ -344,7 +346,7 @@
                 <th>Status</th>
                 <th>First In</th>
                 <th>Last Out</th>
-                <th>Latest Station</th>
+                <th>Station / Leave Info</th>
               </tr>
             </thead>
             <tbody id="staffTbody">
@@ -490,15 +492,23 @@
       }
     }
 
-    function getApprovedLeave(empId, dateStr) {
+    // Live Dashboard shows both Pending & Approved leave immediately (excludes Rejected).
+    // HR approval remains strictly enforced in admin.html Monthly Attendance Reports.
+    function getDashboardLeave(empId, dateStr) {
       const d = String(dateStr || "").slice(0, 10);
+      let pendingMatch = null;
       for (let i = 0; i < leaveRequests.length; i++) {
         const r = leaveRequests[i];
-        if (r.employeeId === empId && r.status === "Approved" && d >= r.startDate && d <= r.endDate) {
-          return r;
-        }
+        if (r.employeeId !== empId || d < r.startDate || d > r.endDate) continue;
+        if (r.status === "Approved") return r;
+        if (r.status === "Pending" && !pendingMatch) pendingMatch = r;
       }
-      return null;
+      return pendingMatch;
+    }
+
+    function isOutstationLeave(leaveType) {
+      const s = String(leaveType || "").toLowerCase();
+      return s.includes("official") || s.includes("kursus") || s.includes("outstation");
     }
 
     function shortLeaveLabel(t) {
@@ -530,13 +540,13 @@
         logsByEmp.get(l.employeeId).push(l);
       }
 
-      let present = 0, onTime = 0, late = 0, absent = 0, onLeave = 0, onSiteNow = 0;
+      let present = 0, onTime = 0, late = 0, absent = 0, onLeave = 0, outstation = 0, onSiteNow = 0;
       const deptStats = new Map();
       const rows = [];
 
       for (const emp of activeStaff) {
         const dept = emp.department || "General";
-        if (!deptStats.has(dept)) deptStats.set(dept, { name: dept, total: 0, onTime: 0, late: 0, onLeave: 0, absent: 0 });
+        if (!deptStats.has(dept)) deptStats.set(dept, { name: dept, total: 0, onTime: 0, late: 0, onLeave: 0, outstation: 0, absent: 0 });
         const ds = deptStats.get(dept);
         ds.total++;
 
@@ -544,13 +554,15 @@
         const inPunches = punches.filter(p => p.action === "IN");
         const outPunches = punches.filter(p => p.action === "OUT");
         const latest = punches.length > 0 ? punches[punches.length - 1] : null;
-        const approvedLeave = getApprovedLeave(emp.id, activeDate);
+        const activeLeave = getDashboardLeave(emp.id, activeDate);
+        const isOutstation = activeLeave ? isOutstationLeave(activeLeave.leaveType) : false;
+        const leaveLabel = isOutstation ? "Outstation" : "On Leave";
 
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
 
-        let status = holiday ? "Holiday" : (approvedLeave ? "On Leave" : "Absent");
-        let presence = holiday ? "Holiday" : (approvedLeave ? "On Leave" : "Not In");
+        let status = holiday ? "Holiday" : (activeLeave ? leaveLabel : "Absent");
+        let presence = holiday ? "Holiday" : (activeLeave ? leaveLabel : "Not In");
         if (firstIn) {
           present++;
           if (holiday) {
@@ -573,13 +585,25 @@
             presence = "Clocked Out";
           }
         } else if (!holiday) {
-          if (approvedLeave) {
-            onLeave++;
-            ds.onLeave++;
+          if (activeLeave) {
+            if (isOutstation) {
+              outstation++;
+              ds.outstation++;
+            } else {
+              onLeave++;
+              ds.onLeave++;
+            }
           } else {
             absent++;
             ds.absent++;
           }
+        }
+
+        let infoText = "—";
+        if (latest) {
+          infoText = latest.stationName;
+        } else if (activeLeave && !holiday) {
+          infoText = shortLeaveLabel(activeLeave.leaveType) + (activeLeave.status === "Pending" ? " (Pending HR)" : "");
         }
 
         rows.push({
@@ -590,7 +614,7 @@
           status,
           firstIn,
           lastOut,
-          latestStation: latest ? latest.stationName : (approvedLeave && !holiday ? shortLeaveLabel(approvedLeave.leaveType) : "—"),
+          latestStation: infoText,
           latestTime: latest ? latest.time : ""
         });
       }
@@ -613,9 +637,14 @@
       el.kpiLate.textContent = late;
       el.kpiAbsent.textContent = absent;
       el.kpiAbsentLabel.textContent = holiday ? "Absent (Holiday)" : "Not Clocked In";
-      el.kpiAbsentSub.textContent = holiday
-        ? "Non-working holiday"
-        : (onLeave > 0 ? `${onLeave} on approved leave` : "Click to view list");
+      if (holiday) {
+        el.kpiAbsentSub.textContent = "Non-working holiday";
+      } else {
+        const offParts = [];
+        if (onLeave > 0) offParts.push(`${onLeave} on leave`);
+        if (outstation > 0) offParts.push(`${outstation} outstation`);
+        el.kpiAbsentSub.textContent = offParts.length > 0 ? offParts.join(", ") : "Click to view list";
+      }
 
       // Populate department filter dropdown
       const depts = Array.from(deptStats.keys()).sort();
@@ -648,6 +677,7 @@
                 <span style="color:#86efac;">On Time: ${d.onTime}</span>
                 <span style="color:#fcd34d;">Late: ${d.late}</span>
                 ${d.onLeave > 0 ? `<span style="color:#5eead4;">On Leave: ${d.onLeave}</span>` : ""}
+                ${d.outstation > 0 ? `<span style="color:#a5b4fc;">Outstation: ${d.outstation}</span>` : ""}
                 <span style="color:#fca5a5;">Not In: ${d.absent}</span>
               </div>
             </div>
@@ -712,6 +742,7 @@
         if (activeFilter === "ontime" && r.status !== "On Time") return false;
         if (activeFilter === "late" && r.status !== "Late") return false;
         if (activeFilter === "onleave" && r.status !== "On Leave") return false;
+        if (activeFilter === "outstation" && r.status !== "Outstation") return false;
         if (activeFilter === "absent" && r.status !== "Absent") return false;
         if (dept && r.department !== dept) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
@@ -726,11 +757,18 @@
       }
 
       el.staffTbody.innerHTML = filtered.map(r => {
-        const presCls = r.presence === "On-Site" ? "green" : (r.presence === "Clocked Out" ? "blue" : (r.presence === "On Leave" ? "teal" : (r.presence === "Holiday" ? "purple" : "gray")));
+        let presCls = "gray";
+        if (r.presence === "On-Site") presCls = "green";
+        else if (r.presence === "Clocked Out") presCls = "blue";
+        else if (r.presence === "On Leave") presCls = "teal";
+        else if (r.presence === "Outstation") presCls = "indigo";
+        else if (r.presence === "Holiday") presCls = "purple";
+
         let stCls = "red";
         if (r.status === "On Time") stCls = "green";
         else if (r.status === "Late") stCls = "amber";
         else if (r.status === "On Leave") stCls = "teal";
+        else if (r.status === "Outstation") stCls = "indigo";
         else if (r.status === "Holiday") stCls = "purple";
         else if (r.status === "Holiday Duty") stCls = "blue";
         return `
