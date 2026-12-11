@@ -706,7 +706,7 @@
           const isNew = firstLoadDone && !seenLogKeys.has(logKey);
           const emp = empById.get(l.employeeId);
           const deptLabel = emp && emp.department ? emp.department : "";
-          const srcLabel = l.source === "MOBILE_GPS" ? "Mobile GPS" : (l.source === "KIOSK_OFFLINE" ? "Kiosk (Offline)" : "Kiosk PC");
+          const srcLabel = l.source === "MOBILE_GPS" ? "Mobile GPS" : (l.source === "KIOSK_OFFLINE" ? "Kiosk (Offline)" : (l.source === "HR_MANUAL" ? "HR Manual" : (l.source === "HR_EDITED" ? "HR Edited" : "Kiosk PC")));
           return `
             <div class="feed-item${isNew ? " new-flash" : ""}">
               <div class="feed-who">
@@ -717,7 +717,7 @@
                 <span class="mono">${esc(l.time)}</span>
                 <div style="display:flex;gap:5px;">
                   <span class="pill ${l.action === "IN" ? "green" : "orange"}">${esc(l.action)}</span>
-                  <span class="pill ${l.source === "MOBILE_GPS" ? "blue" : "gray"}">${esc(srcLabel)}</span>
+                  <span class="pill ${l.source === "MOBILE_GPS" ? "blue" : (l.source === "HR_MANUAL" ? "purple" : (l.source === "HR_EDITED" ? "orange" : "gray"))}">${esc(srcLabel)}</span>
                 </div>
               </div>
             </div>

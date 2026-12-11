@@ -214,6 +214,11 @@
       background: #0f172a; border: 1px solid var(--border);
       border-radius: 10px; padding: 11px 13px; font-size: 0.82rem; color: var(--muted); line-height: 1.45;
     }
+    .audit-notice {
+      background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.42);
+      border-radius: 9px; padding: 9px 12px; font-size: 0.8rem; color: #fde68a; line-height: 1.4;
+    }
+    input[type="time"] { color-scheme: dark; }
 
     /* Print-only formal header, 2-col timesheet grid & signature footer */
     .print-only { display: none; }
@@ -329,6 +334,7 @@
           <button class="tab-btn" data-tab="staff" type="button">Staff &amp; Enrollment</button>
           <button class="tab-btn" data-tab="leaves" type="button" id="leaveTabBtn">Leave Requests<span class="tab-badge hidden" id="leaveTabBadge">0</span></button>
           <button class="tab-btn" data-tab="holidays" type="button">Public Holidays</button>
+          <button class="tab-btn hidden" data-tab="audit" type="button" id="auditTabBtn">Audit Log</button>
         </div>
         <div class="nav-actions">
           <span class="role-badge hidden" id="activeRoleBadge">HR Personnel</span>
@@ -631,6 +637,8 @@
                 <option value="KIOSK">Kiosk PC</option>
                 <option value="KIOSK_OFFLINE">Kiosk Offline</option>
                 <option value="MOBILE_GPS">Mobile GPS</option>
+                <option value="HR_MANUAL">HR Manual Entry</option>
+                <option value="HR_EDITED">HR Edited</option>
               </select>
             </div>
             <div class="f grow">
@@ -638,6 +646,7 @@
               <input id="logSearch" type="text" placeholder="Search by ID, name, or notes..." />
             </div>
             <div class="f-btns">
+              <button class="green" id="openAddPunchBtn" type="button">+ Add Missed Punch</button>
               <button class="secondary" id="exportLogsBtn" type="button">Export CSV</button>
               <button class="secondary" id="printLogsBtn" type="button">Print</button>
             </div>
@@ -661,10 +670,11 @@
                   <th>Source</th>
                   <th>GPS (m)</th>
                   <th>Notes</th>
+                  <th class="no-print">Actions</th>
                 </tr>
               </thead>
               <tbody id="logsTbody">
-                <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">No records loaded yet.</td></tr>
+                <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">No records loaded yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -868,6 +878,87 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 7: PERMANENT AUDIT LOG (SYSTEM ADMIN ONLY) -->
+      <section id="tab-audit" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="kpi-grid">
+          <div class="kpi k-blue">
+            <span class="label">Total Audited Changes</span>
+            <span class="val" id="akpiTotal">0</span>
+            <span class="sub">Permanent append-only log</span>
+          </div>
+          <div class="kpi k-green">
+            <span class="label">Manual Punches Added</span>
+            <span class="val" id="akpiAdd">0</span>
+            <span class="sub">Tagged HR_MANUAL</span>
+          </div>
+          <div class="kpi k-amber">
+            <span class="label">Punches Edited</span>
+            <span class="val" id="akpiEdit">0</span>
+            <span class="sub">Tagged HR_EDITED</span>
+          </div>
+          <div class="kpi k-red">
+            <span class="label">Punches Deleted</span>
+            <span class="val" id="akpiDel">0</span>
+            <span class="sub">Preserved in Audit_Log</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="auditOpFilter">Operation</label>
+              <select id="auditOpFilter">
+                <option value="">All Operations</option>
+                <option value="ADD_PUNCH">Added Punch</option>
+                <option value="EDIT_PUNCH">Edited Punch</option>
+                <option value="DELETE_PUNCH">Deleted Punch</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="auditActorFilter">Account</label>
+              <select id="auditActorFilter">
+                <option value="">All Accounts</option>
+                <option value="HR_ADMIN">HR Personnel</option>
+                <option value="SUPER_ADMIN">System Admin</option>
+              </select>
+            </div>
+            <div class="f grow">
+              <label for="auditSearch">Search Audit Trail</label>
+              <input id="auditSearch" type="text" placeholder="Search by employee ID, name, date, or reason..." />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="reloadAuditBtn" type="button">Reload Audit Log</button>
+              <button class="secondary" id="exportAuditBtn" type="button">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="auditCountInfo">Showing 0 audit entries</span>
+            <span class="no-print">Visible only to <strong>System Admin</strong>. Every manual add, edit, or delete by HR Personnel or System Admin is permanently logged here.</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Audit Time</th>
+                  <th>Account</th>
+                  <th>Operation</th>
+                  <th>Employee</th>
+                  <th>Punch Date</th>
+                  <th>Before</th>
+                  <th>After</th>
+                  <th>Reason</th>
+                </tr>
+              </thead>
+              <tbody id="auditTbody">
+                <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px;">No audited attendance changes recorded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -876,13 +967,16 @@
 
   <!-- Modal 1: Employee Daily Punch Detail -->
   <div class="modal-bg" id="detailModal">
-    <div class="modal">
+    <div class="modal" style="max-width:780px;">
       <div class="modal-head">
         <div>
           <h2 id="modalTitle" style="font-size:1.15rem;">Employee Punches</h2>
           <div id="modalSub" style="font-size:0.84rem;color:#94a3b8;margin-top:2px;"></div>
         </div>
-        <button class="secondary small" id="closeModalBtn" type="button">Close</button>
+        <div class="row-actions">
+          <button class="green small" id="modalAddPunchBtn" type="button">+ Add Missed Punch</button>
+          <button class="secondary small" id="closeModalBtn" type="button">Close</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -894,6 +988,7 @@
               <th>Source</th>
               <th>GPS (m)</th>
               <th>Notes</th>
+              <th class="no-print">Actions</th>
             </tr>
           </thead>
           <tbody id="modalTbody"></tbody>
@@ -1197,6 +1292,87 @@
     </div>
   </div>
 
+  <!-- Modal 10: Audited Add / Edit Attendance Punch -->
+  <div class="modal-bg" id="punchModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 id="punchModalTitle" style="font-size:1.15rem;">Add Missed Punch</h2>
+        <button class="secondary small" id="closePunchModalBtn" type="button">Close</button>
+      </div>
+
+      <div class="audit-notice" id="punchAuditNotice">
+        Audited action: Changes will be tagged and permanently recorded in the Audit Log with your account and reason.
+      </div>
+
+      <div class="form-grid">
+        <div class="form-full" id="punchEmpSelectWrap">
+          <label for="punchEmpSelect">Employee *</label>
+          <select id="punchEmpSelect"><option value="">-- Select Employee --</option></select>
+        </div>
+        <div class="form-full hidden" id="punchEmpReadonlyWrap">
+          <label for="punchEmpReadonly">Employee (Locked)</label>
+          <input id="punchEmpReadonly" type="text" readonly />
+        </div>
+        <div>
+          <label for="punchDate">Date *</label>
+          <input id="punchDate" type="date" />
+        </div>
+        <div>
+          <label for="punchTime">Time (24-Hour) *</label>
+          <input id="punchTime" type="time" step="1" />
+        </div>
+        <div>
+          <label for="punchAction">Action *</label>
+          <select id="punchAction">
+            <option value="IN">CLOCK IN</option>
+            <option value="OUT">CLOCK OUT</option>
+          </select>
+        </div>
+        <div>
+          <label for="punchStation">Station</label>
+          <select id="punchStation"><option value="HR_OFFICE">HR Office (Manual)</option></select>
+        </div>
+        <div class="form-full">
+          <label for="punchReason">Audit Reason * (Required)</label>
+          <input id="punchReason" type="text" placeholder="e.g. Forgot to clock out — verified by HOD / Wrong button tapped" autocomplete="off" />
+          <div class="help-text">Mandatory for audit compliance. Original timestamp (if editing) and this reason are permanently logged.</div>
+        </div>
+      </div>
+
+      <div class="status hidden" id="punchModalStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelPunchModalBtn" type="button">Cancel</button>
+        <button class="green" id="savePunchModalBtn" type="button">Save Audited Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 11: Audited Delete Attendance Punch -->
+  <div class="modal-bg" id="deletePunchModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;color:#fca5a5;">Delete Attendance Punch</h2>
+        <button class="secondary small" id="closeDeletePunchBtn" type="button">Close</button>
+      </div>
+
+      <div class="warn-box" id="deletePunchSummary"></div>
+
+      <div>
+        <label for="delPunchReason">Audit Reason for Deletion * (Required)</label>
+        <input id="delPunchReason" type="text" placeholder="e.g. Duplicate test punch / Wrong employee ID entered" autocomplete="off" />
+        <div class="help-text">The deleted punch details, your account, and this reason will remain permanently preserved in the Audit Log.</div>
+      </div>
+
+      <div class="status hidden" id="deletePunchStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelDeletePunchBtn" type="button">Cancel</button>
+        <button class="danger-solid" id="confirmDeletePunchBtn" type="button">Delete &amp; Log to Audit</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
@@ -1216,6 +1392,11 @@
     let activeReviewLeave = null;
     let pendingDeleteLeave = null;
     let editingHolidayOrigDate = "";
+    let editingPunchOrig = null;
+    let pendingDeletePunch = null;
+    let activeDetailEmpId = "";
+    let auditLogs = [];
+    let currentFilteredAudit = [];
     let pendingDeleteHoliday = null;
     let dailyLogs = [];
     let rangeLogs = [];
@@ -1432,7 +1613,48 @@
       delLeaveEmp: document.getElementById("delLeaveEmp"),
       delLeaveDates: document.getElementById("delLeaveDates"),
       deleteLeaveStatus: document.getElementById("deleteLeaveStatus"),
-      confirmDeleteLeaveBtn: document.getElementById("confirmDeleteLeaveBtn")
+      confirmDeleteLeaveBtn: document.getElementById("confirmDeleteLeaveBtn"),
+
+      auditTabBtn: document.getElementById("auditTabBtn"),
+      openAddPunchBtn: document.getElementById("openAddPunchBtn"),
+      modalAddPunchBtn: document.getElementById("modalAddPunchBtn"),
+
+      punchModal: document.getElementById("punchModal"),
+      punchModalTitle: document.getElementById("punchModalTitle"),
+      punchAuditNotice: document.getElementById("punchAuditNotice"),
+      closePunchModalBtn: document.getElementById("closePunchModalBtn"),
+      cancelPunchModalBtn: document.getElementById("cancelPunchModalBtn"),
+      punchEmpSelectWrap: document.getElementById("punchEmpSelectWrap"),
+      punchEmpSelect: document.getElementById("punchEmpSelect"),
+      punchEmpReadonlyWrap: document.getElementById("punchEmpReadonlyWrap"),
+      punchEmpReadonly: document.getElementById("punchEmpReadonly"),
+      punchDate: document.getElementById("punchDate"),
+      punchTime: document.getElementById("punchTime"),
+      punchAction: document.getElementById("punchAction"),
+      punchStation: document.getElementById("punchStation"),
+      punchReason: document.getElementById("punchReason"),
+      punchModalStatus: document.getElementById("punchModalStatus"),
+      savePunchModalBtn: document.getElementById("savePunchModalBtn"),
+
+      deletePunchModal: document.getElementById("deletePunchModal"),
+      closeDeletePunchBtn: document.getElementById("closeDeletePunchBtn"),
+      cancelDeletePunchBtn: document.getElementById("cancelDeletePunchBtn"),
+      deletePunchSummary: document.getElementById("deletePunchSummary"),
+      delPunchReason: document.getElementById("delPunchReason"),
+      deletePunchStatus: document.getElementById("deletePunchStatus"),
+      confirmDeletePunchBtn: document.getElementById("confirmDeletePunchBtn"),
+
+      akpiTotal: document.getElementById("akpiTotal"),
+      akpiAdd: document.getElementById("akpiAdd"),
+      akpiEdit: document.getElementById("akpiEdit"),
+      akpiDel: document.getElementById("akpiDel"),
+      auditOpFilter: document.getElementById("auditOpFilter"),
+      auditActorFilter: document.getElementById("auditActorFilter"),
+      auditSearch: document.getElementById("auditSearch"),
+      reloadAuditBtn: document.getElementById("reloadAuditBtn"),
+      exportAuditBtn: document.getElementById("exportAuditBtn"),
+      auditCountInfo: document.getElementById("auditCountInfo"),
+      auditTbody: document.getElementById("auditTbody")
     };
 
     function esc(str) {
@@ -1478,6 +1700,8 @@
       activeActorLabel = label || (adminRole === "HR_ADMIN" ? "HR Personnel" : "System Admin");
       el.activeRoleBadge.textContent = activeActorLabel;
       el.activeRoleBadge.className = "role-badge" + (adminRole === "HR_ADMIN" ? " hr" : "");
+      // Audit Log tab is strictly visible to System Admin only
+      el.auditTabBtn.classList.toggle("hidden", adminRole !== "SUPER_ADMIN");
     }
 
     async function postAdminAction(payload) {
@@ -1600,6 +1824,19 @@
       el.logStation.innerHTML = '<option value="">All Stations</option>' +
         stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join("");
       if (stations.some(s => s.id === prevSt)) el.logStation.value = prevSt;
+
+      const prevPunchEmp = el.punchEmpSelect.value;
+      const allSortedStaff = employees.slice().sort((a, b) => a.name.localeCompare(b.name));
+      el.punchEmpSelect.innerHTML = '<option value="">-- Select Employee --</option>' +
+        allSortedStaff.map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})${e.department ? " — " + esc(e.department) : ""}</option>`).join("");
+      if (allSortedStaff.some(e => e.id === prevPunchEmp)) el.punchEmpSelect.value = prevPunchEmp;
+
+      const prevPunchSt = el.punchStation.value;
+      el.punchStation.innerHTML = '<option value="HR_OFFICE">HR Office (Manual)</option>' +
+        stations.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join("");
+      if (prevPunchSt && (prevPunchSt === "HR_OFFICE" || stations.some(s => s.id === prevPunchSt))) {
+        el.punchStation.value = prevPunchSt;
+      }
 
       populateMonthlyEmployeeSelect();
     }
@@ -1770,26 +2007,54 @@
       });
     }
 
+    function sourcePillClass(src) {
+      if (src === "MOBILE_GPS") return "blue";
+      if (src === "KIOSK_OFFLINE") return "amber";
+      if (src === "HR_MANUAL") return "purple";
+      if (src === "HR_EDITED") return "orange";
+      return "gray";
+    }
+
     function openEmployeeModal(row) {
+      activeDetailEmpId = row.id;
       el.modalTitle.textContent = `${row.name} (${row.id})`;
       el.modalSub.textContent = `${row.department} • Date: ${el.dailyDate.value} • Status: ${row.status}`;
       if (row.punches.length === 0) {
         if (row.leave) {
-          el.modalTbody.innerHTML = `<tr><td colspan="6" style="padding:16px;color:#5eead4;"><strong>Approved Leave:</strong> ${esc(row.leave.leaveType)} (${esc(row.leave.startDate)} to ${esc(row.leave.endDate)})<br/><span style="color:#cbd5e1;font-size:0.84rem;">Reason: ${esc(row.leave.reason)}${row.leave.hrRemarks ? " • HR Remarks: " + esc(row.leave.hrRemarks) : ""}</span></td></tr>`;
+          el.modalTbody.innerHTML = `<tr><td colspan="7" style="padding:16px;color:#5eead4;"><strong>Approved Leave:</strong> ${esc(row.leave.leaveType)} (${esc(row.leave.startDate)} to ${esc(row.leave.endDate)})<br/><span style="color:#cbd5e1;font-size:0.84rem;">Reason: ${esc(row.leave.reason)}${row.leave.hrRemarks ? " • HR Remarks: " + esc(row.leave.hrRemarks) : ""}</span></td></tr>`;
         } else {
-          el.modalTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No punches recorded on this date.</td></tr>';
+          el.modalTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:18px;">No punches recorded on this date. Use "+ Add Missed Punch" above if an audited manual entry is needed.</td></tr>';
         }
       } else {
-        el.modalTbody.innerHTML = row.punches.map(p => `
+        el.modalTbody.innerHTML = row.punches.map((p, idx) => `
           <tr>
             <td class="mono">${esc(p.time)}</td>
             <td><span class="pill ${p.action === "IN" ? "green" : "orange"}">${esc(p.action)}</span></td>
             <td>${esc(p.stationName)}</td>
-            <td><span class="pill ${p.source === "MOBILE_GPS" ? "blue" : "gray"}">${esc(p.source)}</span></td>
+            <td><span class="pill ${sourcePillClass(p.source)}">${esc(p.source)}</span></td>
             <td class="mono">${esc(p.gpsDistance || "—")}</td>
             <td style="font-size:0.8rem;color:#94a3b8;">${esc(p.notes || "—")}</td>
+            <td class="no-print">
+              <div class="row-actions">
+                <button class="secondary small btn-mod-edit-p" data-idx="${idx}" type="button">Edit</button>
+                <button class="danger small btn-mod-del-p" data-idx="${idx}" type="button">Delete</button>
+              </div>
+            </td>
           </tr>
         `).join("");
+
+        el.modalTbody.querySelectorAll(".btn-mod-edit-p").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const p = row.punches[Number(btn.getAttribute("data-idx"))];
+            if (p) { el.detailModal.classList.remove("open"); openEditPunchModal(p); }
+          });
+        });
+        el.modalTbody.querySelectorAll(".btn-mod-del-p").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const p = row.punches[Number(btn.getAttribute("data-idx"))];
+            if (p) { el.detailModal.classList.remove("open"); openDeletePunchModal(p); }
+          });
+        });
       }
       el.detailModal.classList.add("open");
     }
@@ -1881,7 +2146,12 @@
         if (s1 !== null && s2 !== null && s2 >= s1) hoursNum = (s2 - s1) / 3600;
       }
       const isLate = firstIn && firstIn > workStartTime;
-      const stationSet = Array.from(new Set(sorted.map(p => `${p.stationName} (${p.source === "MOBILE_GPS" ? "Mobile" : "Kiosk"})`)));
+      const stationSet = Array.from(new Set(sorted.map(p => {
+        const tag = p.source === "MOBILE_GPS" ? "Mobile"
+          : (p.source === "HR_MANUAL" ? "HR Manual"
+          : (p.source === "HR_EDITED" ? "HR Edited" : "Kiosk"));
+        return `${p.stationName} (${tag})`;
+      })));
       return { firstIn, lastOut, hoursNum, isLate, stationsText: stationSet.join(", ") };
     }
 
@@ -2162,11 +2432,11 @@
       el.logsPrintMeta.textContent = `Attendance Punch Logs (${el.logFrom.value} to ${el.logTo.value}) • Records: ${filtered.length} • Generated: ${new Date().toLocaleString()}`;
 
       if (filtered.length === 0) {
-        el.logsTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No attendance punches found for the selected filters.</td></tr>';
+        el.logsTbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:22px;">No attendance punches found for the selected filters.</td></tr>';
         return;
       }
 
-      el.logsTbody.innerHTML = filtered.map(l => `
+      el.logsTbody.innerHTML = filtered.map((l, idx) => `
         <tr>
           <td class="mono">${esc(l.date)}</td>
           <td class="mono">${esc(l.time)}</td>
@@ -2174,11 +2444,30 @@
           <td>${esc(l.fullName)}</td>
           <td>${esc(l.stationName)}</td>
           <td><span class="pill ${l.action === "IN" ? "green" : "orange"}">${esc(l.action)}</span></td>
-          <td><span class="pill ${l.source === "MOBILE_GPS" ? "blue" : (l.source === "KIOSK_OFFLINE" ? "amber" : "gray")}">${esc(l.source)}</span></td>
+          <td><span class="pill ${sourcePillClass(l.source)}">${esc(l.source)}</span></td>
           <td class="mono">${esc(l.gpsDistance || "—")}</td>
           <td style="font-size:0.8rem;color:#94a3b8;">${esc(l.notes || "—")}</td>
+          <td class="no-print">
+            <div class="row-actions">
+              <button class="secondary small btn-edit-log" data-idx="${idx}" type="button">Edit</button>
+              <button class="danger small btn-del-log" data-idx="${idx}" type="button">Delete</button>
+            </div>
+          </td>
         </tr>
       `).join("");
+
+      el.logsTbody.querySelectorAll(".btn-edit-log").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = currentFilteredLogs[Number(btn.getAttribute("data-idx"))];
+          if (item) openEditPunchModal(item);
+        });
+      });
+      el.logsTbody.querySelectorAll(".btn-del-log").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = currentFilteredLogs[Number(btn.getAttribute("data-idx"))];
+          if (item) openDeletePunchModal(item);
+        });
+      });
     }
 
     // ================= TAB 4: STAFF & ENROLLMENT (CRUD) =================
@@ -2811,6 +3100,249 @@
       }
     }
 
+    // ================= AUDITED MANUAL ATTENDANCE EDITING & AUDIT LOG =================
+    function openAddPunchModal(prefillEmpId = "", prefillDate = "") {
+      editingPunchOrig = null;
+      el.punchModalTitle.textContent = "Add Missed Punch (Audited)";
+      el.punchAuditNotice.innerHTML = `Audited action by <strong>${esc(activeActorLabel || "HR / Admin")}</strong>: This manual entry will be tagged <strong>HR_MANUAL</strong> and permanently recorded in the Audit Log.`;
+      el.punchEmpSelectWrap.classList.remove("hidden");
+      el.punchEmpReadonlyWrap.classList.add("hidden");
+      if (prefillEmpId) el.punchEmpSelect.value = prefillEmpId;
+      else el.punchEmpSelect.value = "";
+      el.punchDate.value = prefillDate || el.dailyDate.value || serverToday || "";
+      el.punchTime.value = "08:00:00";
+      el.punchAction.value = "IN";
+      el.punchStation.value = "HR_OFFICE";
+      el.punchReason.value = "";
+      setBoxStatus(el.punchModalStatus, "");
+      el.savePunchModalBtn.textContent = "Save Manual Punch";
+      el.savePunchModalBtn.disabled = false;
+      el.punchModal.classList.add("open");
+      (prefillEmpId ? el.punchTime : el.punchEmpSelect).focus();
+    }
+
+    function openEditPunchModal(punch) {
+      editingPunchOrig = punch;
+      el.punchModalTitle.textContent = "Edit Attendance Punch (Audited)";
+      el.punchAuditNotice.innerHTML = `Audited edit by <strong>${esc(activeActorLabel || "HR / Admin")}</strong>: The original timestamp (<strong>${esc(punch.date)} ${esc(punch.time)} ${esc(punch.action)}</strong>) will be preserved in Notes and permanently recorded in the Audit Log.`;
+      el.punchEmpSelectWrap.classList.add("hidden");
+      el.punchEmpReadonlyWrap.classList.remove("hidden");
+      el.punchEmpReadonly.value = `${punch.fullName} (${punch.employeeId})`;
+      el.punchDate.value = punch.date;
+      el.punchTime.value = punch.time && punch.time.length === 8 ? punch.time : (punch.time || "08:00:00");
+      el.punchAction.value = punch.action === "OUT" ? "OUT" : "IN";
+      const validSt = Array.from(el.punchStation.options).map(o => o.value);
+      el.punchStation.value = validSt.includes(punch.stationId) ? punch.stationId : "HR_OFFICE";
+      el.punchReason.value = "";
+      setBoxStatus(el.punchModalStatus, "");
+      el.savePunchModalBtn.textContent = "Save Audited Edit";
+      el.savePunchModalBtn.disabled = false;
+      el.punchModal.classList.add("open");
+      el.punchReason.focus();
+    }
+
+    function closePunchModal() {
+      editingPunchOrig = null;
+      el.punchModal.classList.remove("open");
+    }
+
+    async function refreshViewsAfterPunchChange() {
+      // Refresh daily, range logs, and monthly (if loaded) so all numbers & rowIndexes stay 100% synced
+      await loadDailyData(el.dailyDate.value);
+      if (el.logFrom.value) {
+        if (el.logFrom.value === el.dailyDate.value && el.logTo.value === el.dailyDate.value) {
+          rangeLogs = dailyLogs.slice();
+          renderLogsTable();
+        } else {
+          await loadRangeData();
+        }
+      }
+      if (loadedMonthKey) {
+        await loadMonthlyData(true);
+      }
+      if (adminRole === "SUPER_ADMIN" && activeTab === "audit") {
+        await loadAuditLogs();
+      }
+    }
+
+    async function submitPunchModal() {
+      const date = el.punchDate.value.trim();
+      let time = el.punchTime.value.trim();
+      if (time && time.length === 5) time += ":00";
+      const action = el.punchAction.value;
+      const stationId = el.punchStation.value || "HR_OFFICE";
+      const reason = el.punchReason.value.trim();
+
+      if (!date) { setBoxStatus(el.punchModalStatus, "Date is required.", "err"); return; }
+      if (!time) { setBoxStatus(el.punchModalStatus, "Time is required.", "err"); return; }
+      if (reason.length < 3) { setBoxStatus(el.punchModalStatus, "Please enter an audit reason (minimum 3 characters).", "err"); el.punchReason.focus(); return; }
+
+      let payload;
+      if (editingPunchOrig) {
+        payload = {
+          type: "admin_edit_punch",
+          rowIndex: editingPunchOrig.rowIndex,
+          origEmployeeId: editingPunchOrig.employeeId,
+          origDate: editingPunchOrig.date,
+          origTime: editingPunchOrig.time,
+          origAction: editingPunchOrig.action,
+          date, time, action, stationId, reason
+        };
+      } else {
+        const employeeId = el.punchEmpSelect.value;
+        if (!employeeId) { setBoxStatus(el.punchModalStatus, "Please select an employee.", "err"); return; }
+        payload = {
+          type: "admin_add_punch",
+          employeeId, date, time, action, stationId, reason
+        };
+      }
+
+      el.savePunchModalBtn.disabled = true;
+      setBoxStatus(el.punchModalStatus, editingPunchOrig ? "Saving audited edit..." : "Recording manual punch...");
+      try {
+        const json = await postAdminAction(payload);
+        if (!json.ok) {
+          setBoxStatus(el.punchModalStatus, json.error || "Failed to save punch", "err");
+          el.savePunchModalBtn.disabled = false;
+          return;
+        }
+        closePunchModal();
+        await refreshViewsAfterPunchChange();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.punchModalStatus, "Network error: " + err.message, "err");
+        el.savePunchModalBtn.disabled = false;
+      }
+    }
+
+    function openDeletePunchModal(punch) {
+      pendingDeletePunch = punch;
+      el.deletePunchSummary.innerHTML = `
+        Remove <strong>${esc(punch.action)}</strong> punch for <strong>${esc(punch.fullName)} (${esc(punch.employeeId)})</strong>?<br/>
+        <span class="mono">${esc(punch.date)} ${esc(punch.time)}</span> • Station: ${esc(punch.stationName)} • Source: ${esc(punch.source)}
+      `;
+      el.delPunchReason.value = "";
+      setBoxStatus(el.deletePunchStatus, "");
+      el.confirmDeletePunchBtn.disabled = false;
+      el.deletePunchModal.classList.add("open");
+      el.delPunchReason.focus();
+    }
+
+    function closeDeletePunchModal() {
+      pendingDeletePunch = null;
+      el.deletePunchModal.classList.remove("open");
+    }
+
+    async function submitDeletePunch() {
+      if (!pendingDeletePunch) return;
+      const reason = el.delPunchReason.value.trim();
+      if (reason.length < 3) {
+        setBoxStatus(el.deletePunchStatus, "Audit reason for deletion is required (minimum 3 characters).", "err");
+        el.delPunchReason.focus();
+        return;
+      }
+      const p = pendingDeletePunch;
+      el.confirmDeletePunchBtn.disabled = true;
+      setBoxStatus(el.deletePunchStatus, "Deleting punch & writing Audit Log...");
+      try {
+        const json = await postAdminAction({
+          type: "admin_delete_punch",
+          rowIndex: p.rowIndex,
+          origEmployeeId: p.employeeId,
+          origDate: p.date,
+          origTime: p.time,
+          origAction: p.action,
+          reason
+        });
+        if (!json.ok) {
+          setBoxStatus(el.deletePunchStatus, json.error || "Failed to delete punch", "err");
+          el.confirmDeletePunchBtn.disabled = false;
+          return;
+        }
+        closeDeletePunchModal();
+        await refreshViewsAfterPunchChange();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.deletePunchStatus, "Network error: " + err.message, "err");
+        el.confirmDeletePunchBtn.disabled = false;
+      }
+    }
+
+    async function loadAuditLogs() {
+      if (adminRole !== "SUPER_ADMIN") return;
+      el.reloadAuditBtn.disabled = true;
+      setPortalStatus("Loading Audit Log...");
+      try {
+        const url = SCRIPT_URL + "?action=admin_audit_log&adminKey=" + encodeURIComponent(adminKey);
+        const res = await fetch(url, { redirect: "follow" });
+        const json = await res.json();
+        if (!json.ok) {
+          setPortalStatus(json.error || "Failed to load Audit Log", "err");
+          return;
+        }
+        auditLogs = json.auditLogs || [];
+        renderAuditTable();
+        setPortalStatus("");
+      } catch (err) {
+        setPortalStatus("Network error: " + err.message, "err");
+      } finally {
+        el.reloadAuditBtn.disabled = false;
+      }
+    }
+
+    function renderAuditTable() {
+      const adds = auditLogs.filter(a => a.operation === "ADD_PUNCH").length;
+      const edits = auditLogs.filter(a => a.operation === "EDIT_PUNCH").length;
+      const dels = auditLogs.filter(a => a.operation === "DELETE_PUNCH").length;
+      el.akpiTotal.textContent = auditLogs.length;
+      el.akpiAdd.textContent = adds;
+      el.akpiEdit.textContent = edits;
+      el.akpiDel.textContent = dels;
+
+      const opF = el.auditOpFilter.value;
+      const actF = el.auditActorFilter.value;
+      const q = el.auditSearch.value.trim().toLowerCase();
+
+      const filtered = auditLogs.filter(a => {
+        if (opF && a.operation !== opF) return false;
+        if (actF && a.actorRole !== actF) return false;
+        if (q && !(
+          a.employeeId.toLowerCase().includes(q) ||
+          a.fullName.toLowerCase().includes(q) ||
+          a.punchDate.includes(q) ||
+          a.beforeValue.toLowerCase().includes(q) ||
+          a.afterValue.toLowerCase().includes(q) ||
+          a.reason.toLowerCase().includes(q)
+        )) return false;
+        return true;
+      });
+
+      currentFilteredAudit = filtered;
+      el.auditCountInfo.textContent = `Showing ${filtered.length} of ${auditLogs.length} audited change${auditLogs.length === 1 ? "" : "s"}`;
+
+      if (filtered.length === 0) {
+        el.auditTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:22px;">No audited attendance changes match the selected filters.</td></tr>';
+        return;
+      }
+
+      el.auditTbody.innerHTML = filtered.map(a => {
+        const opCls = a.operation === "ADD_PUNCH" ? "green" : (a.operation === "EDIT_PUNCH" ? "amber" : "red");
+        const actCls = a.actorRole === "HR_ADMIN" ? "teal" : "blue";
+        return `
+          <tr>
+            <td class="mono" style="font-size:0.78rem;">${esc(a.auditTime)}</td>
+            <td><span class="pill ${actCls}">${esc(a.actorLabel)}</span></td>
+            <td><span class="pill ${opCls}">${esc(a.operation)}</span></td>
+            <td><strong>${esc(a.fullName)}</strong><div class="mono" style="font-size:0.75rem;color:#94a3b8;">${esc(a.employeeId)}</div></td>
+            <td class="mono">${esc(a.punchDate)}</td>
+            <td style="font-size:0.78rem;color:#94a3b8;max-width:210px;">${esc(a.beforeValue)}</td>
+            <td style="font-size:0.78rem;color:#e2e8f0;max-width:210px;">${esc(a.afterValue)}</td>
+            <td style="font-size:0.82rem;max-width:200px;">${esc(a.reason)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
     function downloadCSV(filename, headers, rows) {
       const csvCell = (val) => `"${String(val == null ? "" : val).replace(/"/g, '""')}"`;
       const lines = [headers.map(csvCell).join(",")].concat(rows.map(r => r.map(csvCell).join(",")));
@@ -2945,6 +3477,7 @@
           p.classList.toggle("hidden", p.id !== "tab-" + activeTab);
         });
         if (activeTab === "monthly") loadMonthlyData(false);
+        if (activeTab === "audit") loadAuditLogs();
       });
     });
 
@@ -3042,6 +3575,8 @@
       sessionStorage.removeItem("kvku_admin_secret");
       sessionStorage.removeItem("kvku_admin_role");
       el.activeRoleBadge.className = "role-badge hidden";
+      el.auditTabBtn.classList.add("hidden");
+      auditLogs = [];
       el.adminSecret.value = "";
       el.loginBtn.disabled = false;
       el.loginStatus.className = "status hidden";
@@ -3052,6 +3587,7 @@
     el.refreshBtn.addEventListener("click", () => {
       if (activeTab === "logs") loadRangeData();
       else if (activeTab === "monthly") loadMonthlyData(true);
+      else if (activeTab === "audit") loadAuditLogs();
       else loadDailyData(el.dailyDate.value);
     });
 
@@ -3168,6 +3704,34 @@
     el.cancelDeleteLeaveBtn.addEventListener("click", closeDeleteLeaveModal);
     el.deleteLeaveModal.addEventListener("click", (e) => { if (e.target === el.deleteLeaveModal) closeDeleteLeaveModal(); });
     el.confirmDeleteLeaveBtn.addEventListener("click", submitDeleteLeave);
+
+    // Audited Punch CRUD & Audit Log listeners
+    el.openAddPunchBtn.addEventListener("click", () => openAddPunchModal("", el.logTo.value || el.dailyDate.value || serverToday));
+    el.modalAddPunchBtn.addEventListener("click", () => {
+      el.detailModal.classList.remove("open");
+      openAddPunchModal(activeDetailEmpId, el.dailyDate.value || serverToday);
+    });
+    el.closePunchModalBtn.addEventListener("click", closePunchModal);
+    el.cancelPunchModalBtn.addEventListener("click", closePunchModal);
+    el.punchModal.addEventListener("click", (e) => { if (e.target === el.punchModal) closePunchModal(); });
+    el.savePunchModalBtn.addEventListener("click", submitPunchModal);
+
+    el.closeDeletePunchBtn.addEventListener("click", closeDeletePunchModal);
+    el.cancelDeletePunchBtn.addEventListener("click", closeDeletePunchModal);
+    el.deletePunchModal.addEventListener("click", (e) => { if (e.target === el.deletePunchModal) closeDeletePunchModal(); });
+    el.confirmDeletePunchBtn.addEventListener("click", submitDeletePunch);
+
+    el.auditOpFilter.addEventListener("change", renderAuditTable);
+    el.auditActorFilter.addEventListener("change", renderAuditTable);
+    el.auditSearch.addEventListener("input", renderAuditTable);
+    el.reloadAuditBtn.addEventListener("click", loadAuditLogs);
+    el.exportAuditBtn.addEventListener("click", () => {
+      downloadCSV(
+        `KVKU_Audit_Log_${serverToday || "export"}.csv`,
+        ["Audit_Time", "Actor_Role", "Actor_Account", "Operation", "Employee_ID", "Full_Name", "Punch_Date", "Before_Value", "After_Value", "Reason"],
+        currentFilteredAudit.map(a => [a.auditTime, a.actorRole, a.actorLabel, a.operation, a.employeeId, a.fullName, a.punchDate, a.beforeValue, a.afterValue, a.reason])
+      );
+    });
 
     const savedAccount = localStorage.getItem("kvku_last_admin_account");
     if (savedAccount && (savedAccount === "HR_ADMIN" || savedAccount === "SUPER_ADMIN")) {
