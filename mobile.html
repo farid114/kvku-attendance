@@ -33,15 +33,18 @@
     }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
     label { font-size: 0.82rem; color: var(--muted); display: block; margin-bottom: 4px; }
-    input {
-      width: 100%; padding: 13px; border-radius: 10px; border: 1px solid var(--border);
-      background: #0f172a; color: var(--text); font-size: 1.05rem;
+    input, select, textarea {
+      width: 100%; padding: 12px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.98rem; font-family: inherit;
     }
+    input[type="date"] { color-scheme: dark; }
+    textarea { resize: vertical; min-height: 74px; }
     button.primary {
       width: 100%; padding: 14px; border-radius: 10px; border: none;
-      background: var(--primary); color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+      background: var(--primary); color: #fff; font-size: 1.02rem; font-weight: 700; cursor: pointer;
     }
     button.primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.green { background: var(--green); }
     button.link-btn {
       background: none; border: none; color: var(--muted); font-size: 0.85rem; cursor: pointer; text-decoration: underline;
     }
@@ -49,7 +52,20 @@
       background: #334155; color: var(--text); border: 1px solid #475569;
       padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; cursor: pointer;
     }
+    .mini-btn.danger { background: rgba(220,38,38,0.18); border-color: #991b1b; color: #fca5a5; }
     .mini-btn:active { opacity: 0.8; }
+
+    /* Mode Tabs (Clock In/Out vs Apply Leave) */
+    .mode-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 4px;
+    }
+    .mode-tab {
+      padding: 9px 10px; border-radius: 8px; border: none; background: transparent;
+      color: var(--muted); font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    }
+    .mode-tab.active { background: var(--primary); color: #fff; }
+
     .action-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .action-btn {
       padding: 12px; font-size: 1rem; font-weight: 700; border-radius: 10px;
@@ -75,11 +91,33 @@
     .gps-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .status {
       padding: 12px; border-radius: 10px; background: #0f172a; border: 1px solid var(--border);
-      text-align: center; font-size: 0.94rem; font-weight: 600; line-height: 1.35;
+      text-align: center; font-size: 0.92rem; font-weight: 600; line-height: 1.35;
     }
     .status.ok { border-color: #22c55e; color: #bbf7d0; background: rgba(22,163,74,0.18); }
     .status.err { border-color: #ef4444; color: #fecaca; background: rgba(220,38,38,0.18); }
     .status.turn { border-color: #facc15; color: #fef08a; background: rgba(250,204,21,0.15); }
+
+    /* Leave Section */
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .leave-note { font-size: 0.78rem; color: var(--muted); line-height: 1.4; background: #0f172a; border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; }
+    .section-divider { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .section-divider h2 { font-size: 0.94rem; color: var(--text); }
+    .leave-list { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
+    .leave-item {
+      background: #0f172a; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem;
+    }
+    .leave-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .leave-dates { font-weight: 700; color: var(--text); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+    }
+    .badge.pending { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .badge.approved { background: rgba(34,197,94,0.2); color: #86efac; }
+    .badge.rejected { background: rgba(239,68,68,0.2); color: #fca5a5; }
+    .leave-meta { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+    .leave-hr { color: #93c5fd; font-size: 0.77rem; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -115,26 +153,82 @@
         <div><strong id="userName">--</strong> (<span id="userDept">--</span>)</div>
         <button class="link-btn" id="logoutBtn" type="button">Sign out</button>
       </div>
-      <div class="pill-row">
-        <span id="lastPunchInfo">No punches today</span>
-        <div class="gps-group">
-          <span id="gpsInfo">GPS: Waiting...</span>
-          <button class="mini-btn" id="retryGpsBtn" type="button">Retry GPS</button>
+
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tabClockBtn" type="button">Clock In / Out</button>
+        <button class="mode-tab" id="tabLeaveBtn" type="button">Apply Leave</button>
+      </div>
+
+      <!-- PANEL 1: CLOCK IN / OUT -->
+      <div id="clockPanel" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="pill-row">
+          <span id="lastPunchInfo">No punches today</span>
+          <div class="gps-group">
+            <span id="gpsInfo">GPS: Waiting...</span>
+            <button class="mini-btn" id="retryGpsBtn" type="button">Retry GPS</button>
+          </div>
+        </div>
+
+        <div class="action-toggle">
+          <button class="action-btn" id="btnIn" type="button">CLOCK IN</button>
+          <button class="action-btn" id="btnOut" type="button">CLOCK OUT</button>
+        </div>
+
+        <div class="cam-wrap">
+          <video id="video" autoplay muted playsinline></video>
+          <div class="oval" id="oval"></div>
+        </div>
+
+        <button class="primary" id="punchBtn" type="button" disabled>Loading Face AI...</button>
+        <div class="status" id="punchStatus">Position your face inside the oval.</div>
+      </div>
+
+      <!-- PANEL 2: APPLY LEAVE (NO GPS / CAMERA REQUIRED) -->
+      <div id="leavePanel" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="leave-note">
+          Submit a leave request from anywhere (no GPS or camera required). Your attendance record updates automatically once approved by HR.
+        </div>
+
+        <div>
+          <label for="leaveType">Leave Type</label>
+          <select id="leaveType">
+            <option value="Annual / Personal Leave (CRK / Cuti Rehat)">Annual / Personal Leave (CRK / Cuti Rehat)</option>
+            <option value="Sick Leave (MC)">Sick Leave (MC)</option>
+            <option value="Emergency Leave (EL)">Emergency Leave (EL)</option>
+            <option value="Official Duty / Kursus">Official Duty / Kursus</option>
+            <option value="Unpaid Leave">Unpaid Leave</option>
+          </select>
+        </div>
+
+        <div class="date-row">
+          <div>
+            <label for="leaveStart">Start Date</label>
+            <input id="leaveStart" type="date" />
+          </div>
+          <div>
+            <label for="leaveEnd">End Date</label>
+            <input id="leaveEnd" type="date" />
+          </div>
+        </div>
+
+        <div>
+          <label for="leaveReason">Reason / MC Reference No.</label>
+          <textarea id="leaveReason" placeholder="State your reason or clinic MC reference number..."></textarea>
+        </div>
+
+        <button class="primary green" id="submitLeaveBtn" type="button">Submit Leave Request</button>
+        <div class="status hidden" id="leaveStatus"></div>
+
+        <div class="section-divider">
+          <div class="pill-row">
+            <h2>My Leave Requests</h2>
+            <span id="leaveCountLabel">0 requests</span>
+          </div>
+          <div class="leave-list" id="myLeaveList">
+            <div class="leave-meta" style="text-align:center;padding:12px;">No leave requests submitted yet.</div>
+          </div>
         </div>
       </div>
-
-      <div class="action-toggle">
-        <button class="action-btn" id="btnIn" type="button">CLOCK IN</button>
-        <button class="action-btn" id="btnOut" type="button">CLOCK OUT</button>
-      </div>
-
-      <div class="cam-wrap">
-        <video id="video" autoplay muted playsinline></video>
-        <div class="oval" id="oval"></div>
-      </div>
-
-      <button class="primary" id="punchBtn" type="button" disabled>Loading Face AI...</button>
-      <div class="status" id="punchStatus">Position your face inside the oval.</div>
     </section>
   </div>
 
@@ -166,6 +260,7 @@
     });
 
     let currentUser = null;
+    let myLeaves = [];
     let selectedAction = "IN";
     let modelsReady = false;
     let isBusy = false;
@@ -181,25 +276,61 @@
       loginStatus: document.getElementById("loginStatus"),
       userName: document.getElementById("userName"),
       userDept: document.getElementById("userDept"),
+      logoutBtn: document.getElementById("logoutBtn"),
+
+      tabClockBtn: document.getElementById("tabClockBtn"),
+      tabLeaveBtn: document.getElementById("tabLeaveBtn"),
+      clockPanel: document.getElementById("clockPanel"),
+      leavePanel: document.getElementById("leavePanel"),
+
       lastPunchInfo: document.getElementById("lastPunchInfo"),
       gpsInfo: document.getElementById("gpsInfo"),
       retryGpsBtn: document.getElementById("retryGpsBtn"),
-      logoutBtn: document.getElementById("logoutBtn"),
       btnIn: document.getElementById("btnIn"),
       btnOut: document.getElementById("btnOut"),
       video: document.getElementById("video"),
       oval: document.getElementById("oval"),
       punchBtn: document.getElementById("punchBtn"),
-      punchStatus: document.getElementById("punchStatus")
+      punchStatus: document.getElementById("punchStatus"),
+
+      leaveType: document.getElementById("leaveType"),
+      leaveStart: document.getElementById("leaveStart"),
+      leaveEnd: document.getElementById("leaveEnd"),
+      leaveReason: document.getElementById("leaveReason"),
+      submitLeaveBtn: document.getElementById("submitLeaveBtn"),
+      leaveStatus: document.getElementById("leaveStatus"),
+      leaveCountLabel: document.getElementById("leaveCountLabel"),
+      myLeaveList: document.getElementById("myLeaveList")
     };
 
     el.empId.value = localStorage.getItem("kvku_mobile_emp_id") || "";
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setMobileTab(tab) {
+      const isLeave = tab === "leave";
+      el.tabClockBtn.classList.toggle("active", !isLeave);
+      el.tabLeaveBtn.classList.toggle("active", isLeave);
+      el.clockPanel.classList.toggle("hidden", isLeave);
+      el.leavePanel.classList.toggle("hidden", !isLeave);
+    }
+
+    el.tabClockBtn.addEventListener("click", () => setMobileTab("clock"));
+    el.tabLeaveBtn.addEventListener("click", () => setMobileTab("leave"));
 
     function setAction(act) {
       selectedAction = act;
       el.btnIn.className = "action-btn" + (act === "IN" ? " active-in" : "");
       el.btnOut.className = "action-btn" + (act === "OUT" ? " active-out" : "");
-      if (modelsReady && !isBusy) el.punchBtn.textContent = "Verify Face & Clock " + act;
+      if (modelsReady && !isBusy && currentUser && currentUser.descriptors.length > 0) {
+        el.punchBtn.textContent = "Verify Face & Clock " + act;
+      }
     }
 
     function setPunchStatus(msg, state = "") {
@@ -207,6 +338,140 @@
       el.punchStatus.className = "status" + (state ? " " + state : "");
       el.oval.className = "oval" + (state ? " " + state : "");
     }
+
+    function setLeaveStatus(msg, state = "") {
+      if (!msg) { el.leaveStatus.className = "status hidden"; return; }
+      el.leaveStatus.textContent = msg;
+      el.leaveStatus.className = "status" + (state ? " " + state : "");
+    }
+
+    function renderMyLeaves() {
+      const pendingCount = myLeaves.filter(r => r.status === "Pending").length;
+      el.tabLeaveBtn.textContent = pendingCount > 0 ? `Apply Leave (${pendingCount})` : "Apply Leave";
+      el.leaveCountLabel.textContent = `${myLeaves.length} request${myLeaves.length === 1 ? "" : "s"}`;
+
+      if (myLeaves.length === 0) {
+        el.myLeaveList.innerHTML = '<div class="leave-meta" style="text-align:center;padding:12px;">No leave requests submitted yet.</div>';
+        return;
+      }
+
+      el.myLeaveList.innerHTML = myLeaves.map(r => {
+        const cls = r.status === "Approved" ? "approved" : (r.status === "Rejected" ? "rejected" : "pending");
+        const dateLabel = r.startDate === r.endDate ? r.startDate : `${r.startDate} → ${r.endDate}`;
+        return `
+          <div class="leave-item">
+            <div class="leave-top">
+              <span class="leave-dates">${esc(dateLabel)} (${r.days}d)</span>
+              <span class="badge ${cls}">${esc(r.status)}</span>
+            </div>
+            <div class="leave-meta"><strong>${esc(r.leaveType)}</strong></div>
+            <div class="leave-meta">${esc(r.reason)}</div>
+            ${r.hrRemarks ? `<div class="leave-hr">HR Remarks: ${esc(r.hrRemarks)}</div>` : ""}
+            <div class="leave-top" style="margin-top:2px;">
+              <span class="leave-meta">${esc(r.id)}</span>
+              ${r.status === "Pending" ? `<button class="mini-btn danger btn-cancel-leave" data-id="${esc(r.id)}" type="button">Cancel</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      el.myLeaveList.querySelectorAll(".btn-cancel-leave").forEach(btn => {
+        btn.addEventListener("click", () => cancelLeaveRequest(btn.getAttribute("data-id"), btn));
+      });
+    }
+
+    async function cancelLeaveRequest(requestId, btn) {
+      if (!currentUser || !requestId) return;
+      btn.disabled = true;
+      btn.textContent = "Cancelling...";
+      setLeaveStatus("Cancelling request...");
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          redirect: "follow",
+          body: JSON.stringify({
+            type: "mobile_cancel_leave",
+            employeeId: currentUser.id,
+            pin: currentUser.pin,
+            requestId
+          })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          myLeaves = json.leaves || [];
+          renderMyLeaves();
+          setLeaveStatus(json.message || "Leave request cancelled.", "ok");
+        } else {
+          setLeaveStatus(json.error || "Could not cancel request.", "err");
+          btn.disabled = false;
+          btn.textContent = "Cancel";
+        }
+      } catch (err) {
+        setLeaveStatus("Network error: " + err.message, "err");
+        btn.disabled = false;
+        btn.textContent = "Cancel";
+      }
+    }
+
+    el.leaveStart.addEventListener("change", () => {
+      if (!el.leaveEnd.value || el.leaveEnd.value < el.leaveStart.value) {
+        el.leaveEnd.value = el.leaveStart.value;
+      }
+    });
+
+    el.submitLeaveBtn.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const leaveType = el.leaveType.value;
+      const startDate = el.leaveStart.value;
+      const endDate = el.leaveEnd.value || startDate;
+      const reason = el.leaveReason.value.trim();
+
+      if (!startDate || !endDate) {
+        setLeaveStatus("Please select both Start Date and End Date.", "err");
+        return;
+      }
+      if (endDate < startDate) {
+        setLeaveStatus("End Date cannot be earlier than Start Date.", "err");
+        return;
+      }
+      if (!reason) {
+        setLeaveStatus("Please enter a reason or MC reference number.", "err");
+        return;
+      }
+
+      el.submitLeaveBtn.disabled = true;
+      setLeaveStatus("Submitting leave request to HR...");
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain" },
+          redirect: "follow",
+          body: JSON.stringify({
+            type: "mobile_submit_leave",
+            employeeId: currentUser.id,
+            pin: currentUser.pin,
+            leaveType,
+            startDate,
+            endDate,
+            reason
+          })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          myLeaves = json.leaves || [];
+          renderMyLeaves();
+          el.leaveReason.value = "";
+          setLeaveStatus(json.message || "Leave submitted! Pending HR approval.", "ok");
+        } else {
+          setLeaveStatus(json.error || "Failed to submit leave request.", "err");
+        }
+      } catch (err) {
+        setLeaveStatus("Network error: " + err.message, "err");
+      } finally {
+        el.submitLeaveBtn.disabled = false;
+      }
+    });
 
     const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -363,18 +628,18 @@
           .filter(d => Array.isArray(d) && d.length === 128)
           .map(d => new Float32Array(d));
 
-        if (descriptors.length === 0) {
-          el.loginStatus.textContent = "Your face is not enrolled yet. Please contact HR.";
-          el.loginStatus.className = "status err";
-          el.loginBtn.disabled = false;
-          return;
-        }
-
         localStorage.setItem("kvku_mobile_emp_id", id);
         currentUser = {
           id: json.employee.id, pin: pin, name: json.employee.name,
           department: json.employee.department || "Staff", descriptors
         };
+        myLeaves = Array.isArray(json.leaves) ? json.leaves : [];
+
+        const todayDefault = json.today || new Date().toISOString().slice(0, 10);
+        el.leaveStart.value = todayDefault;
+        el.leaveEnd.value = todayDefault;
+        setLeaveStatus("");
+        renderMyLeaves();
 
         el.userName.textContent = currentUser.name;
         el.userDept.textContent = currentUser.department;
@@ -387,8 +652,17 @@
           setAction("IN");
         }
 
+        setMobileTab("clock");
         el.loginCard.classList.add("hidden");
         el.punchCard.classList.remove("hidden");
+
+        if (descriptors.length === 0) {
+          el.punchBtn.disabled = true;
+          el.punchBtn.textContent = "Face Not Enrolled";
+          setPunchStatus("Your face is not enrolled yet for Clock In/Out. You can still tap Apply Leave above.", "err");
+          return;
+        }
+
         setPunchStatus("Waiting for GPS permission & signal...");
 
         let gpsRes = await initialGpsPromise;
@@ -400,24 +674,36 @@
           startGPSWatch();
         }
 
+        if (!currentUser) return; // signed out while waiting
+
         setPunchStatus("Starting front camera & Face AI...");
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 480 }, height: { ideal: 360 }, facingMode: "user" },
-          audio: false
-        });
-        el.video.srcObject = stream;
-        await el.video.play();
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 480 }, height: { ideal: 360 }, facingMode: "user" },
+            audio: false
+          });
+          if (!currentUser) {
+            stream.getTracks().forEach(t => t.stop());
+            return;
+          }
+          el.video.srcObject = stream;
+          await el.video.play();
 
-        await ensureModels();
-        el.punchBtn.disabled = false;
-        el.punchBtn.textContent = "Verify Face & Clock " + selectedAction;
+          await ensureModels();
+          el.punchBtn.disabled = false;
+          el.punchBtn.textContent = "Verify Face & Clock " + selectedAction;
 
-        if (latestGPS) {
-          setPunchStatus("Ready! Center your face and tap the button.");
-        } else if (gpsRes.error && gpsRes.error.code === 1) {
-          setPunchStatus("Camera ready, but GPS is blocked. Tap Retry GPS or allow Location for Safari Websites in iPhone Settings.", "err");
-        } else {
-          setPunchStatus("Camera ready! Tap Retry GPS above if location does not lock in a few seconds.");
+          if (latestGPS) {
+            setPunchStatus("Ready! Center your face and tap the button.");
+          } else if (gpsRes.error && gpsRes.error.code === 1) {
+            setPunchStatus("Camera ready, but GPS is blocked. Tap Retry GPS or switch to Apply Leave.", "err");
+          } else {
+            setPunchStatus("Camera ready! Tap Retry GPS above if location does not lock in a few seconds.");
+          }
+        } catch (camErr) {
+          el.punchBtn.disabled = true;
+          el.punchBtn.textContent = "Camera Unavailable";
+          setPunchStatus("Camera not allowed (" + camErr.message + "). You can still use Apply Leave above.", "err");
         }
       } catch (err) {
         el.loginStatus.textContent = "Error: " + err.message;
@@ -433,6 +719,7 @@
       }
       if (el.video.srcObject) el.video.srcObject.getTracks().forEach(t => t.stop());
       currentUser = null;
+      myLeaves = [];
       latestGPS = null;
       el.empPin.value = "";
       el.loginBtn.disabled = false;
@@ -445,7 +732,7 @@
     el.btnOut.addEventListener("click", () => setAction("OUT"));
 
     el.punchBtn.addEventListener("click", async () => {
-      if (isBusy || !modelsReady || !currentUser) return;
+      if (isBusy || !modelsReady || !currentUser || currentUser.descriptors.length === 0) return;
 
       if (!latestGPS) {
         isBusy = true;

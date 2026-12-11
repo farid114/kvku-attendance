@@ -150,6 +150,11 @@
     .pill.teal { background: rgba(20,184,166,0.2); color: #5eead4; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
     tbody tr.holiday-row { background: rgba(168,85,247,0.09); }
+    tbody tr.leave-row { background: rgba(20,184,166,0.09); }
+    .tab-badge {
+      display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
+      background: #f59e0b; color: #0f172a; font-size: 0.7rem; font-weight: 800; vertical-align: middle;
+    }
     .holiday-banner {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
       padding: 12px 16px; border-radius: 12px;
@@ -247,6 +252,7 @@
       tbody td { border-bottom: 1px solid #ccc; color: #000; padding: 3px 6px; line-height: 1.2; }
       tbody tr.weekend-row { background: #f3f4f6 !important; color: #555; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       tbody tr.holiday-row { background: #f3e8ff !important; color: #3b0764; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tbody tr.leave-row { background: #ccfbf1 !important; color: #134e4a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .holiday-banner { background: #f3e8ff !important; border: 1px solid #7e22ce; color: #111; padding: 5px 10px; font-size: 0.78rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .holiday-banner strong { color: #000; }
       .mono { font-size: 0.74rem; white-space: nowrap; }
@@ -306,6 +312,7 @@
           <button class="tab-btn" data-tab="monthly" type="button">Monthly Report</button>
           <button class="tab-btn" data-tab="logs" type="button">Attendance Logs</button>
           <button class="tab-btn" data-tab="staff" type="button">Staff &amp; Enrollment</button>
+          <button class="tab-btn" data-tab="leaves" type="button" id="leaveTabBtn">Leave Requests<span class="tab-badge hidden" id="leaveTabBadge">0</span></button>
           <button class="tab-btn" data-tab="holidays" type="button">Public Holidays</button>
         </div>
         <div class="nav-actions">
@@ -363,6 +370,7 @@
                 <option value="On Time">On Time</option>
                 <option value="Late">Late</option>
                 <option value="Absent">Absent</option>
+                <option value="On Leave">On Leave</option>
                 <option value="Holiday">Public Holiday</option>
                 <option value="Holiday Duty">Holiday Duty</option>
               </select>
@@ -495,13 +503,14 @@
                   <th>Days Present</th>
                   <th>On Time</th>
                   <th>Late</th>
+                  <th>On Leave</th>
                   <th>Absent</th>
                   <th>Total Hours</th>
                   <th>Attendance %</th>
                 </tr>
               </thead>
               <tbody id="monthlyDeptTbody">
-                <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
+                <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
               </tbody>
             </table>
           </div>
@@ -690,6 +699,96 @@
               </thead>
               <tbody id="staffTbody">
                 <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No staff loaded yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: EMPLOYEE LEAVE REQUESTS & HR APPROVAL -->
+      <section id="tab-leaves" class="tab-panel hidden" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="kpi-grid">
+          <div class="kpi k-amber">
+            <span class="label">Pending Approval</span>
+            <span class="val" id="lkpiPending">0</span>
+            <span class="sub">Waiting for HR review</span>
+          </div>
+          <div class="kpi k-green">
+            <span class="label">Approved</span>
+            <span class="val" id="lkpiApproved">0</span>
+            <span class="sub">Reflected in attendance</span>
+          </div>
+          <div class="kpi k-red">
+            <span class="label">Rejected</span>
+            <span class="val" id="lkpiRejected">0</span>
+            <span class="sub">Declined requests</span>
+          </div>
+          <div class="kpi k-blue">
+            <span class="label">Total Requests</span>
+            <span class="val" id="lkpiTotal">0</span>
+            <span class="sub">All recorded submissions</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="toolbar no-print">
+            <div class="f">
+              <label for="leaveStatusFilter">Approval Status</label>
+              <select id="leaveStatusFilter">
+                <option value="">All Statuses</option>
+                <option value="Pending">Pending Only</option>
+                <option value="Approved">Approved</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="leaveTypeFilter">Leave Type</label>
+              <select id="leaveTypeFilter">
+                <option value="">All Leave Types</option>
+                <option value="Annual / Personal Leave (CRK / Cuti Rehat)">Annual / Personal Leave (CRK / Cuti Rehat)</option>
+                <option value="Sick Leave (MC)">Sick Leave (MC)</option>
+                <option value="Emergency Leave (EL)">Emergency Leave (EL)</option>
+                <option value="Official Duty / Kursus">Official Duty / Kursus</option>
+                <option value="Unpaid Leave">Unpaid Leave</option>
+              </select>
+            </div>
+            <div class="f">
+              <label for="leaveDeptFilter">Department</label>
+              <select id="leaveDeptFilter"><option value="">All Departments</option></select>
+            </div>
+            <div class="f grow">
+              <label for="leaveSearch">Search Leave</label>
+              <input id="leaveSearch" type="text" placeholder="Search by employee ID, name, or reason..." />
+            </div>
+            <div class="f-btns">
+              <button class="secondary" id="exportLeavesBtn" type="button">Export CSV</button>
+              <button class="green" id="openRecordLeaveBtn" type="button">+ Record Leave</button>
+            </div>
+          </div>
+
+          <div class="meta-line">
+            <span id="leavesSummaryInfo">Showing 0 leave requests</span>
+            <span class="no-print">Approved leave automatically marks dates as <strong>On Leave</strong> across Daily Summary, Monthly Reports, and Live Dashboard.</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request ID</th>
+                  <th>Employee</th>
+                  <th>Department</th>
+                  <th>Leave Type</th>
+                  <th>Dates</th>
+                  <th>Days</th>
+                  <th>Reason / MC Ref</th>
+                  <th>Status</th>
+                  <th>HR Remarks</th>
+                  <th class="no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leavesTbody">
+                <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">No leave requests yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -979,6 +1078,109 @@
     </div>
   </div>
 
+  <!-- Modal 7: HR Review Leave Request -->
+  <div class="modal-bg" id="reviewLeaveModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 id="reviewModalTitle" style="font-size:1.15rem;">Review Leave Request</h2>
+        <button class="secondary small" id="closeReviewLeaveBtn" type="button">Close</button>
+      </div>
+
+      <div class="tip-box" id="reviewLeaveSummary"></div>
+
+      <div>
+        <label for="reviewDecision">Decision</label>
+        <select id="reviewDecision">
+          <option value="Approved">Approve Leave</option>
+          <option value="Rejected">Reject Leave</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="reviewHrRemarks">HR Remarks (Optional — visible to employee)</label>
+        <input id="reviewHrRemarks" type="text" placeholder="e.g. Approved / Please submit hardcopy MC slip to HR" autocomplete="off" />
+      </div>
+
+      <div class="status hidden" id="reviewLeaveStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelReviewLeaveBtn" type="button">Cancel</button>
+        <button class="green" id="confirmReviewLeaveBtn" type="button">Confirm Decision</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 8: HR Record Approved Leave Manually -->
+  <div class="modal-bg" id="recordLeaveModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;">Record Approved Leave (HR)</h2>
+        <button class="secondary small" id="closeRecordLeaveBtn" type="button">Close</button>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-full">
+          <label for="recLeaveEmp">Employee *</label>
+          <select id="recLeaveEmp"><option value="">-- Select Employee --</option></select>
+        </div>
+        <div class="form-full">
+          <label for="recLeaveType">Leave Type *</label>
+          <select id="recLeaveType">
+            <option value="Annual / Personal Leave (CRK / Cuti Rehat)">Annual / Personal Leave (CRK / Cuti Rehat)</option>
+            <option value="Sick Leave (MC)">Sick Leave (MC)</option>
+            <option value="Emergency Leave (EL)">Emergency Leave (EL)</option>
+            <option value="Official Duty / Kursus">Official Duty / Kursus</option>
+            <option value="Unpaid Leave">Unpaid Leave</option>
+          </select>
+        </div>
+        <div>
+          <label for="recLeaveStart">Start Date *</label>
+          <input id="recLeaveStart" type="date" />
+        </div>
+        <div>
+          <label for="recLeaveEnd">End Date *</label>
+          <input id="recLeaveEnd" type="date" />
+        </div>
+        <div class="form-full">
+          <label for="recLeaveReason">Reason / MC Reference No.</label>
+          <input id="recLeaveReason" type="text" placeholder="e.g. Clinic MC #12345 / Family matter" autocomplete="off" />
+        </div>
+        <div class="form-full">
+          <label for="recLeaveRemarks">HR Remarks (Optional)</label>
+          <input id="recLeaveRemarks" type="text" placeholder="Recorded & approved by HR" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="status hidden" id="recordLeaveStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelRecordLeaveBtn" type="button">Cancel</button>
+        <button class="green" id="saveRecordLeaveBtn" type="button">Save as Approved</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 9: Confirm Delete Leave Record -->
+  <div class="modal-bg" id="deleteLeaveModal">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h2 style="font-size:1.15rem;color:#fca5a5;">Delete Leave Record</h2>
+        <button class="secondary small" id="closeDeleteLeaveBtn" type="button">Close</button>
+      </div>
+
+      <div class="warn-box">
+        Permanently delete leave record <strong class="mono" id="delLeaveId">—</strong> for <strong id="delLeaveEmp">—</strong> (<span id="delLeaveDates">—</span>)?
+      </div>
+
+      <div class="status hidden" id="deleteLeaveStatus"></div>
+
+      <div class="modal-footer">
+        <button class="secondary" id="cancelDeleteLeaveBtn" type="button">Cancel</button>
+        <button class="danger-solid" id="confirmDeleteLeaveBtn" type="button">Delete Record</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
@@ -991,6 +1193,10 @@
     let stations = [];
     let holidays = [];
     let holidayMap = new Map();
+    let leaveRequests = [];
+    let currentFilteredLeaves = [];
+    let activeReviewLeave = null;
+    let pendingDeleteLeave = null;
     let editingHolidayOrigDate = "";
     let pendingDeleteHoliday = null;
     let dailyLogs = [];
@@ -1161,7 +1367,52 @@
       delHolName: document.getElementById("delHolName"),
       delHolDate: document.getElementById("delHolDate"),
       deleteHolidayStatus: document.getElementById("deleteHolidayStatus"),
-      confirmDeleteHolidayBtn: document.getElementById("confirmDeleteHolidayBtn")
+      confirmDeleteHolidayBtn: document.getElementById("confirmDeleteHolidayBtn"),
+
+      leaveTabBadge: document.getElementById("leaveTabBadge"),
+      lkpiPending: document.getElementById("lkpiPending"),
+      lkpiApproved: document.getElementById("lkpiApproved"),
+      lkpiRejected: document.getElementById("lkpiRejected"),
+      lkpiTotal: document.getElementById("lkpiTotal"),
+      leaveStatusFilter: document.getElementById("leaveStatusFilter"),
+      leaveTypeFilter: document.getElementById("leaveTypeFilter"),
+      leaveDeptFilter: document.getElementById("leaveDeptFilter"),
+      leaveSearch: document.getElementById("leaveSearch"),
+      exportLeavesBtn: document.getElementById("exportLeavesBtn"),
+      openRecordLeaveBtn: document.getElementById("openRecordLeaveBtn"),
+      leavesSummaryInfo: document.getElementById("leavesSummaryInfo"),
+      leavesTbody: document.getElementById("leavesTbody"),
+
+      reviewLeaveModal: document.getElementById("reviewLeaveModal"),
+      reviewModalTitle: document.getElementById("reviewModalTitle"),
+      reviewLeaveSummary: document.getElementById("reviewLeaveSummary"),
+      reviewDecision: document.getElementById("reviewDecision"),
+      reviewHrRemarks: document.getElementById("reviewHrRemarks"),
+      reviewLeaveStatus: document.getElementById("reviewLeaveStatus"),
+      closeReviewLeaveBtn: document.getElementById("closeReviewLeaveBtn"),
+      cancelReviewLeaveBtn: document.getElementById("cancelReviewLeaveBtn"),
+      confirmReviewLeaveBtn: document.getElementById("confirmReviewLeaveBtn"),
+
+      recordLeaveModal: document.getElementById("recordLeaveModal"),
+      closeRecordLeaveBtn: document.getElementById("closeRecordLeaveBtn"),
+      cancelRecordLeaveBtn: document.getElementById("cancelRecordLeaveBtn"),
+      recLeaveEmp: document.getElementById("recLeaveEmp"),
+      recLeaveType: document.getElementById("recLeaveType"),
+      recLeaveStart: document.getElementById("recLeaveStart"),
+      recLeaveEnd: document.getElementById("recLeaveEnd"),
+      recLeaveReason: document.getElementById("recLeaveReason"),
+      recLeaveRemarks: document.getElementById("recLeaveRemarks"),
+      recordLeaveStatus: document.getElementById("recordLeaveStatus"),
+      saveRecordLeaveBtn: document.getElementById("saveRecordLeaveBtn"),
+
+      deleteLeaveModal: document.getElementById("deleteLeaveModal"),
+      closeDeleteLeaveBtn: document.getElementById("closeDeleteLeaveBtn"),
+      cancelDeleteLeaveBtn: document.getElementById("cancelDeleteLeaveBtn"),
+      delLeaveId: document.getElementById("delLeaveId"),
+      delLeaveEmp: document.getElementById("delLeaveEmp"),
+      delLeaveDates: document.getElementById("delLeaveDates"),
+      deleteLeaveStatus: document.getElementById("deleteLeaveStatus"),
+      confirmDeleteLeaveBtn: document.getElementById("confirmDeleteLeaveBtn")
     };
 
     function esc(str) {
@@ -1228,6 +1479,33 @@
       return holidayMap.get(String(dateStr || "").slice(0, 10)) || null;
     }
 
+    function setLeaveRequests(list) {
+      leaveRequests = Array.isArray(list) ? list : [];
+      const pendingCount = leaveRequests.filter(r => r.status === "Pending").length;
+      el.leaveTabBadge.textContent = pendingCount;
+      el.leaveTabBadge.classList.toggle("hidden", pendingCount === 0);
+    }
+
+    function getApprovedLeaveForEmpOnDate(empId, dateStr) {
+      const d = String(dateStr || "").slice(0, 10);
+      for (let i = 0; i < leaveRequests.length; i++) {
+        const r = leaveRequests[i];
+        if (r.employeeId === empId && r.status === "Approved" && d >= r.startDate && d <= r.endDate) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    function shortLeaveLabel(leaveType) {
+      const t = String(leaveType || "");
+      if (t.includes("Annual")) return "Annual Leave (CRK)";
+      if (t.includes("Sick")) return "Sick Leave (MC)";
+      if (t.includes("Emergency")) return "Emergency Leave (EL)";
+      if (t.includes("Official")) return "Official Duty / Kursus";
+      return t || "On Leave";
+    }
+
     function getDayName(dateStr) {
       const p = String(dateStr || "").split("-").map(Number);
       if (p.length !== 3 || p.some(isNaN)) return "";
@@ -1276,6 +1554,16 @@
       buildDeptOptions(el.dailyDept);
       buildDeptOptions(el.monthlyDept);
       buildDeptOptions(el.staffDeptFilter);
+      buildDeptOptions(el.leaveDeptFilter);
+
+      const prevRecEmp = el.recLeaveEmp.value;
+      const activeSorted = employees
+        .filter(e => String(e.status || "").toLowerCase() === "active")
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name));
+      el.recLeaveEmp.innerHTML = '<option value="">-- Select Employee --</option>' +
+        activeSorted.map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})${e.department ? " — " + esc(e.department) : ""}</option>`).join("");
+      if (activeSorted.some(e => e.id === prevRecEmp)) el.recLeaveEmp.value = prevRecEmp;
 
       el.deptOptionsList.innerHTML = depts.map(d => `<option value="${esc(d)}"></option>`).join("");
 
@@ -1338,12 +1626,13 @@
 
       const activeEmployees = employees.filter(e => String(e.status || "").toLowerCase() === "active");
       const rows = [];
-      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0;
+      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0, onLeaveCount = 0;
 
       for (const emp of activeEmployees) {
         const punches = (byEmp.get(emp.id) || []).slice().sort((a, b) => a.time.localeCompare(b.time));
         const inPunches = punches.filter(p => p.action === "IN");
         const outPunches = punches.filter(p => p.action === "OUT");
+        const approvedLeave = getApprovedLeaveForEmpOnDate(emp.id, selectedDate);
 
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
@@ -1357,7 +1646,7 @@
           }
         }
 
-        let status = holiday ? "Holiday" : "Absent";
+        let status = holiday ? "Holiday" : (approvedLeave ? "On Leave" : "Absent");
         if (firstIn) {
           presentCount++;
           if (holiday) {
@@ -1370,12 +1659,14 @@
             onTimeCount++;
           }
         } else if (!holiday) {
-          absentCount++;
+          if (approvedLeave) onLeaveCount++;
+          else absentCount++;
         }
 
         rows.push({
           id: emp.id, name: emp.name, department: emp.department || "-",
-          firstIn, lastOut, totalHours, status, punchCount: punches.length, punches
+          firstIn, lastOut, totalHours, status, punchCount: punches.length, punches,
+          leave: approvedLeave
         });
       }
 
@@ -1385,7 +1676,13 @@
       el.kpiOnTime.textContent = holiday ? (presentCount + " holiday duty") : (onTimeCount + " on time");
       el.kpiLate.textContent = lateCount;
       el.kpiAbsent.textContent = absentCount;
-      el.kpiAbsentSub.textContent = holiday ? ("Public holiday: " + holiday.name) : "No clock-in recorded";
+      if (holiday) {
+        el.kpiAbsentSub.textContent = "Public holiday: " + holiday.name;
+      } else if (onLeaveCount > 0) {
+        el.kpiAbsentSub.textContent = `${onLeaveCount} on approved leave`;
+      } else {
+        el.kpiAbsentSub.textContent = "No clock-in recorded";
+      }
 
       currentDailyRows = rows;
       renderDailyTable();
@@ -1398,7 +1695,7 @@
 
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
-        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday")) return false;
+        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "On Leave")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
         return true;
@@ -1417,8 +1714,10 @@
         let badgeCls = "red";
         if (r.status === "On Time") badgeCls = "green";
         else if (r.status === "Late") badgeCls = "amber";
+        else if (r.status === "On Leave") badgeCls = "teal";
         else if (r.status === "Holiday") badgeCls = "purple";
         else if (r.status === "Holiday Duty") badgeCls = "blue";
+        const statusText = (r.status === "On Leave" && r.leave) ? `On Leave — ${shortLeaveLabel(r.leave.leaveType)}` : r.status;
         return `
           <tr class="clickable" data-emp="${esc(r.id)}">
             <td class="mono"><strong>${esc(r.id)}</strong></td>
@@ -1427,7 +1726,7 @@
             <td class="mono">${esc(r.firstIn || "—")}</td>
             <td class="mono">${esc(r.lastOut || "—")}</td>
             <td class="mono">${esc(r.totalHours || "—")}</td>
-            <td><span class="pill ${badgeCls}">${esc(r.status)}</span></td>
+            <td><span class="pill ${badgeCls}">${esc(statusText)}</span></td>
             <td class="mono">${r.punchCount}</td>
           </tr>
         `;
@@ -1446,7 +1745,11 @@
       el.modalTitle.textContent = `${row.name} (${row.id})`;
       el.modalSub.textContent = `${row.department} • Date: ${el.dailyDate.value} • Status: ${row.status}`;
       if (row.punches.length === 0) {
-        el.modalTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No punches recorded on this date.</td></tr>';
+        if (row.leave) {
+          el.modalTbody.innerHTML = `<tr><td colspan="6" style="padding:16px;color:#5eead4;"><strong>Approved Leave:</strong> ${esc(row.leave.leaveType)} (${esc(row.leave.startDate)} to ${esc(row.leave.endDate)})<br/><span style="color:#cbd5e1;font-size:0.84rem;">Reason: ${esc(row.leave.reason)}${row.leave.hrRemarks ? " • HR Remarks: " + esc(row.leave.hrRemarks) : ""}</span></td></tr>`;
+        } else {
+          el.modalTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px;">No punches recorded on this date.</td></tr>';
+        }
       } else {
         el.modalTbody.innerHTML = row.punches.map(p => `
           <tr>
@@ -1510,6 +1813,7 @@
         employees = json.employees || employees;
         stations = json.stations || stations;
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
         monthlyLogs = json.logs || [];
         loadedMonthKey = ym;
         const updatedMeta = getMonthMeta(ym);
@@ -1517,6 +1821,7 @@
         populateFilters();
         renderMonthlyReport();
         renderHolidaysTable();
+        renderLeavesTable();
         setPortalStatus("");
       } catch (err) {
         setPortalStatus("Network error: " + err.message, "err");
@@ -1577,7 +1882,7 @@
 
       for (const emp of staffList) {
         const dMap = byEmpDate.get(emp.id) || new Map();
-        let daysPresent = 0, daysOnTime = 0, daysLate = 0, totalHours = 0;
+        let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysOnLeave = 0, totalHours = 0;
 
         for (const [, punches] of dMap.entries()) {
           const day = summarizeDayPunches(punches);
@@ -1589,7 +1894,18 @@
           }
         }
 
-        const daysAbsent = Math.max(0, workDays - daysPresent);
+        // Count weekday non-holiday dates in this month covered by Approved Leave (when not punched in)
+        for (let d = 1; d <= meta.daysInMonth; d++) {
+          const dow = new Date(meta.year, meta.month - 1, d).getDay();
+          if (dow === 0 || dow === 6) continue;
+          const ds = `${meta.year}-${pad2(meta.month)}-${pad2(d)}`;
+          if (serverToday && ds > serverToday && meta.defaultWorkDays < meta.totalWorkDays) continue;
+          if (holidayMap.has(ds)) continue;
+          if (dMap.has(ds)) continue;
+          if (getApprovedLeaveForEmpOnDate(emp.id, ds)) daysOnLeave++;
+        }
+
+        const daysAbsent = Math.max(0, workDays - daysPresent - daysOnLeave);
         const rate = Math.min(100, Math.round((daysPresent / workDays) * 100));
         sumPresent += daysPresent;
         sumOnTime += daysOnTime;
@@ -1598,7 +1914,7 @@
 
         rows.push({
           id: emp.id, name: emp.name, department: emp.department || "-",
-          daysPresent, daysOnTime, daysLate, daysAbsent,
+          daysPresent, daysOnTime, daysLate, daysOnLeave, daysAbsent,
           totalHours: totalHours > 0 ? totalHours.toFixed(2) + " h" : "0.00 h",
           rate
         });
@@ -1626,7 +1942,7 @@
       el.monthlyHint.textContent = "Tip: Click any employee row to open & print their individual day-by-day monthly timesheet.";
 
       if (rows.length === 0) {
-        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
         return;
       }
 
@@ -1640,6 +1956,7 @@
             <td class="mono"><strong>${r.daysPresent}</strong></td>
             <td class="mono">${r.daysOnTime}</td>
             <td class="mono">${r.daysLate}</td>
+            <td class="mono" style="color:${r.daysOnLeave > 0 ? "#5eead4" : "inherit"};">${r.daysOnLeave}</td>
             <td class="mono">${r.daysAbsent}</td>
             <td class="mono">${esc(r.totalHours)}</td>
             <td><span class="pill ${rateCls}">${r.rate}%</span></td>
@@ -1667,7 +1984,7 @@
       }
 
       const dMap = byEmpDate.get(emp.id) || new Map();
-      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysAbsent = 0, totalHours = 0;
+      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysOnLeave = 0, daysAbsent = 0, totalHours = 0;
       const rows = [];
 
       let monthHolidayCount = 0;
@@ -1678,6 +1995,7 @@
         const isWeekend = (dow === 0 || dow === 6);
         const holiday = getHolidayForDate(dateStr);
         if (holiday) monthHolidayCount++;
+        const approvedLeave = getApprovedLeaveForEmpOnDate(emp.id, dateStr);
         const isFuture = serverToday && dateStr > serverToday;
         const punches = dMap.get(dateStr) || [];
 
@@ -1696,7 +2014,7 @@
             : (day.stationsText || "—");
 
           rows.push({
-            date: dateStr, dayName, isWeekend, isHoliday: !!holiday,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave: false,
             firstIn: day.firstIn || "—",
             lastOut: day.lastOut || "—",
             totalHours: day.hoursNum > 0 ? day.hoursNum.toFixed(2) + " h" : "—",
@@ -1706,11 +2024,17 @@
         } else {
           let status = "Absent";
           let stationInfo = "—";
+          let isLeave = false;
           if (holiday) {
             status = "Holiday";
             stationInfo = `${holiday.name} (${holiday.scope})`;
           } else if (isWeekend) {
             status = "Weekend";
+          } else if (approvedLeave) {
+            status = "On Leave";
+            isLeave = true;
+            daysOnLeave++;
+            stationInfo = shortLeaveLabel(approvedLeave.leaveType);
           } else if (isFuture) {
             status = "Upcoming";
           } else {
@@ -1718,7 +2042,7 @@
           }
 
           rows.push({
-            date: dateStr, dayName, isWeekend, isHoliday: !!holiday,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave,
             firstIn: "—", lastOut: "—", totalHours: "—",
             status, stations: stationInfo
           });
@@ -1741,7 +2065,10 @@
       el.mkpi3Sub.textContent = `After ${workStartTime}`;
       el.mkpi4Label.textContent = "Absent Weekdays";
       el.mkpi4Val.textContent = daysAbsent;
-      el.mkpi4Sub.textContent = monthHolidayCount > 0 ? `Excl. weekends & ${monthHolidayCount} holiday${monthHolidayCount === 1 ? "" : "s"}` : "Excl. weekends & holidays";
+      const subParts = [];
+      if (daysOnLeave > 0) subParts.push(`${daysOnLeave} on leave`);
+      if (monthHolidayCount > 0) subParts.push(`${monthHolidayCount} holiday${monthHolidayCount === 1 ? "" : "s"}`);
+      el.mkpi4Sub.textContent = subParts.length > 0 ? `Excl. ${subParts.join(" & ")}` : "Excl. weekends, leave & holidays";
 
       el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • Dept: ${emp.department || "General"} • Work Start: ${workStartTime}`;
       el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
@@ -1752,12 +2079,14 @@
         if (r.status === "On Time") cls = "green";
         else if (r.status === "Late") cls = "amber";
         else if (r.status === "Absent") cls = "red";
+        else if (r.status === "On Leave") cls = "teal";
         else if (r.status === "Holiday") cls = "purple";
         else if (r.status === "Weekend Duty" || r.status === "Holiday Duty") cls = "blue";
-        const rowCls = r.isHoliday ? "holiday-row" : (r.isWeekend ? "weekend-row" : "");
+        const rowCls = r.isHoliday ? "holiday-row" : (r.isLeave ? "leave-row" : (r.isWeekend ? "weekend-row" : ""));
+        const stColor = r.isHoliday ? "#d8b4fe" : (r.isLeave ? "#5eead4" : "#94a3b8");
         const stationTd = compact
           ? `<td class="col-station" title="${esc(r.stations)}">${esc(r.stations)}</td>`
-          : `<td style="font-size:0.8rem;color:${r.isHoliday ? "#d8b4fe" : "#94a3b8"};">${esc(r.stations)}</td>`;
+          : `<td style="font-size:0.8rem;color:${stColor};">${esc(r.stations)}</td>`;
         return `
           <tr class="${rowCls}">
             <td class="mono"><strong>${esc(r.date)}</strong></td>
@@ -2157,6 +2486,7 @@
           return;
         }
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
         refreshAllViewsAfterHolidayChange();
         closeHolidayModal();
         setPortalStatus(json.message, "ok");
@@ -2193,6 +2523,7 @@
           return;
         }
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
         refreshAllViewsAfterHolidayChange();
         closeDeleteHolidayModal();
         setPortalStatus(json.message, "ok");
@@ -2212,6 +2543,7 @@
           setPortalStatus(json.error || "Failed to load default holidays", "err");
         } else {
           if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
           el.holidayYearFilter.value = String(yr);
           refreshAllViewsAfterHolidayChange();
           setPortalStatus(json.message, "ok");
@@ -2220,6 +2552,233 @@
         setPortalStatus("Network error: " + err.message, "err");
       } finally {
         el.seedHolidaysBtn.disabled = false;
+      }
+    }
+
+    // ================= TAB 6: EMPLOYEE LEAVE REQUESTS & HR APPROVAL =================
+    function refreshAllViewsAfterLeaveChange() {
+      computeDailyRows();
+      if (loadedMonthKey) renderMonthlyReport();
+      renderLeavesTable();
+    }
+
+    function renderLeavesTable() {
+      const pending = leaveRequests.filter(r => r.status === "Pending").length;
+      const approved = leaveRequests.filter(r => r.status === "Approved").length;
+      const rejected = leaveRequests.filter(r => r.status === "Rejected").length;
+      el.lkpiPending.textContent = pending;
+      el.lkpiApproved.textContent = approved;
+      el.lkpiRejected.textContent = rejected;
+      el.lkpiTotal.textContent = leaveRequests.length;
+
+      const stF = el.leaveStatusFilter.value;
+      const typeF = el.leaveTypeFilter.value;
+      const deptF = el.leaveDeptFilter.value;
+      const q = el.leaveSearch.value.trim().toLowerCase();
+
+      const filtered = leaveRequests.filter(r => {
+        if (stF && r.status !== stF) return false;
+        if (typeF && r.leaveType !== typeF) return false;
+        if (deptF && r.department !== deptF) return false;
+        if (q && !(
+          r.id.toLowerCase().includes(q) ||
+          r.employeeId.toLowerCase().includes(q) ||
+          r.fullName.toLowerCase().includes(q) ||
+          r.leaveType.toLowerCase().includes(q) ||
+          r.reason.toLowerCase().includes(q) ||
+          (r.hrRemarks || "").toLowerCase().includes(q)
+        )) return false;
+        return true;
+      });
+
+      currentFilteredLeaves = filtered;
+      el.leavesSummaryInfo.textContent = `Showing ${filtered.length} of ${leaveRequests.length} leave request${leaveRequests.length === 1 ? "" : "s"}`;
+
+      if (filtered.length === 0) {
+        el.leavesTbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:22px;">No leave requests match the selected filters.</td></tr>';
+        return;
+      }
+
+      el.leavesTbody.innerHTML = filtered.map(r => {
+        const stCls = r.status === "Approved" ? "green" : (r.status === "Rejected" ? "red" : "amber");
+        const dateLabel = r.startDate === r.endDate ? r.startDate : `${r.startDate} → ${r.endDate}`;
+        const actionsHtml = r.status === "Pending"
+          ? `<button class="green small btn-approve-lv" data-id="${esc(r.id)}" type="button">Approve</button>
+             <button class="danger small btn-reject-lv" data-id="${esc(r.id)}" type="button">Reject</button>`
+          : `<button class="secondary small btn-edit-lv" data-id="${esc(r.id)}" type="button">Edit</button>
+             <button class="danger small btn-del-lv" data-id="${esc(r.id)}" type="button">Delete</button>`;
+        return `
+          <tr>
+            <td class="mono" style="font-size:0.78rem;">${esc(r.id)}</td>
+            <td><strong>${esc(r.fullName)}</strong><div class="mono" style="font-size:0.75rem;color:#94a3b8;">${esc(r.employeeId)}</div></td>
+            <td>${esc(r.department || "-")}</td>
+            <td><span class="pill teal">${esc(shortLeaveLabel(r.leaveType))}</span></td>
+            <td class="mono">${esc(dateLabel)}</td>
+            <td class="mono"><strong>${r.days}</strong></td>
+            <td style="font-size:0.82rem;max-width:210px;">${esc(r.reason || "—")}</td>
+            <td><span class="pill ${stCls}">${esc(r.status)}</span></td>
+            <td style="font-size:0.8rem;color:#94a3b8;max-width:170px;">${esc(r.hrRemarks || "—")}</td>
+            <td class="no-print"><div class="row-actions">${actionsHtml}</div></td>
+          </tr>
+        `;
+      }).join("");
+
+      el.leavesTbody.querySelectorAll(".btn-approve-lv").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const req = leaveRequests.find(x => x.id === btn.getAttribute("data-id"));
+          if (req) openReviewLeaveModal(req, "Approved");
+        });
+      });
+      el.leavesTbody.querySelectorAll(".btn-reject-lv").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const req = leaveRequests.find(x => x.id === btn.getAttribute("data-id"));
+          if (req) openReviewLeaveModal(req, "Rejected");
+        });
+      });
+      el.leavesTbody.querySelectorAll(".btn-edit-lv").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const req = leaveRequests.find(x => x.id === btn.getAttribute("data-id"));
+          if (req) openReviewLeaveModal(req, req.status === "Rejected" ? "Rejected" : "Approved");
+        });
+      });
+      el.leavesTbody.querySelectorAll(".btn-del-lv").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const req = leaveRequests.find(x => x.id === btn.getAttribute("data-id"));
+          if (req) openDeleteLeaveModal(req);
+        });
+      });
+    }
+
+    function openReviewLeaveModal(req, defaultDecision) {
+      activeReviewLeave = req;
+      el.reviewModalTitle.textContent = `Review Leave Request (${req.id})`;
+      const dateStr = req.startDate === req.endDate ? req.startDate : `${req.startDate} to ${req.endDate}`;
+      el.reviewLeaveSummary.innerHTML = `
+        <strong>${esc(req.fullName)} (${esc(req.employeeId)})</strong> • ${esc(req.department || "General")}<br/>
+        <strong>Type:</strong> ${esc(req.leaveType)}<br/>
+        <strong>Dates:</strong> ${esc(dateStr)} (${req.days} working day${req.days === 1 ? "" : "s"})<br/>
+        <strong>Reason / Ref:</strong> ${esc(req.reason || "—")}
+      `;
+      el.reviewDecision.value = defaultDecision;
+      el.reviewHrRemarks.value = req.hrRemarks || "";
+      setBoxStatus(el.reviewLeaveStatus, "");
+      el.confirmReviewLeaveBtn.disabled = false;
+      el.reviewLeaveModal.classList.add("open");
+      el.reviewHrRemarks.focus();
+    }
+
+    function closeReviewLeaveModal() {
+      activeReviewLeave = null;
+      el.reviewLeaveModal.classList.remove("open");
+    }
+
+    async function submitReviewLeave() {
+      if (!activeReviewLeave) return;
+      const decision = el.reviewDecision.value;
+      const hrRemarks = el.reviewHrRemarks.value.trim();
+      el.confirmReviewLeaveBtn.disabled = true;
+      setBoxStatus(el.reviewLeaveStatus, `Saving decision (${decision})...`);
+      try {
+        const json = await postAdminAction({
+          type: "admin_review_leave",
+          requestId: activeReviewLeave.id,
+          decision,
+          hrRemarks
+        });
+        if (!json.ok) {
+          setBoxStatus(el.reviewLeaveStatus, json.error || "Failed to update leave request", "err");
+          el.confirmReviewLeaveBtn.disabled = false;
+          return;
+        }
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
+        refreshAllViewsAfterLeaveChange();
+        closeReviewLeaveModal();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.reviewLeaveStatus, "Network error: " + err.message, "err");
+        el.confirmReviewLeaveBtn.disabled = false;
+      }
+    }
+
+    function openRecordLeaveModal() {
+      el.recLeaveStart.value = el.dailyDate.value || serverToday || "";
+      el.recLeaveEnd.value = el.recLeaveStart.value;
+      el.recLeaveReason.value = "";
+      el.recLeaveRemarks.value = "Recorded & approved by HR";
+      setBoxStatus(el.recordLeaveStatus, "");
+      el.saveRecordLeaveBtn.disabled = false;
+      el.recordLeaveModal.classList.add("open");
+    }
+
+    function closeRecordLeaveModal() { el.recordLeaveModal.classList.remove("open"); }
+
+    async function submitRecordLeave() {
+      const employeeId = el.recLeaveEmp.value;
+      const leaveType = el.recLeaveType.value;
+      const startDate = el.recLeaveStart.value;
+      const endDate = el.recLeaveEnd.value || startDate;
+      const reason = el.recLeaveReason.value.trim();
+      const hrRemarks = el.recLeaveRemarks.value.trim();
+
+      if (!employeeId) { setBoxStatus(el.recordLeaveStatus, "Please select an employee.", "err"); return; }
+      if (!startDate || !endDate) { setBoxStatus(el.recordLeaveStatus, "Please select Start Date and End Date.", "err"); return; }
+      if (endDate < startDate) { setBoxStatus(el.recordLeaveStatus, "End Date cannot be earlier than Start Date.", "err"); return; }
+
+      el.saveRecordLeaveBtn.disabled = true;
+      setBoxStatus(el.recordLeaveStatus, "Recording approved leave...");
+      try {
+        const json = await postAdminAction({
+          type: "admin_add_leave",
+          employeeId, leaveType, startDate, endDate, reason, hrRemarks
+        });
+        if (!json.ok) {
+          setBoxStatus(el.recordLeaveStatus, json.error || "Failed to record leave", "err");
+          el.saveRecordLeaveBtn.disabled = false;
+          return;
+        }
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
+        refreshAllViewsAfterLeaveChange();
+        closeRecordLeaveModal();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.recordLeaveStatus, "Network error: " + err.message, "err");
+        el.saveRecordLeaveBtn.disabled = false;
+      }
+    }
+
+    function openDeleteLeaveModal(req) {
+      pendingDeleteLeave = req;
+      el.delLeaveId.textContent = req.id;
+      el.delLeaveEmp.textContent = `${req.fullName} (${req.employeeId})`;
+      el.delLeaveDates.textContent = req.startDate === req.endDate ? req.startDate : `${req.startDate} to ${req.endDate}`;
+      setBoxStatus(el.deleteLeaveStatus, "");
+      el.confirmDeleteLeaveBtn.disabled = false;
+      el.deleteLeaveModal.classList.add("open");
+    }
+
+    function closeDeleteLeaveModal() {
+      pendingDeleteLeave = null;
+      el.deleteLeaveModal.classList.remove("open");
+    }
+
+    async function submitDeleteLeave() {
+      if (!pendingDeleteLeave) return;
+      el.confirmDeleteLeaveBtn.disabled = true;
+      setBoxStatus(el.deleteLeaveStatus, "Deleting leave record...");
+      try {
+        const json = await postAdminAction({ type: "admin_delete_leave", requestId: pendingDeleteLeave.id });
+        if (!json.ok) {
+          setBoxStatus(el.deleteLeaveStatus, json.error || "Failed to delete leave record", "err");
+          el.confirmDeleteLeaveBtn.disabled = false;
+          return;
+        }
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
+        refreshAllViewsAfterLeaveChange();
+        closeDeleteLeaveModal();
+        setPortalStatus(json.message, "ok");
+      } catch (err) {
+        setBoxStatus(el.deleteLeaveStatus, "Network error: " + err.message, "err");
+        el.confirmDeleteLeaveBtn.disabled = false;
       }
     }
 
@@ -2244,6 +2803,7 @@
         employees = json.employees || [];
         stations = json.stations || [];
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
         dailyLogs = json.logs || [];
 
         if (!el.dailyDate.value) el.dailyDate.value = json.from || serverToday;
@@ -2259,6 +2819,7 @@
         renderLogsTable();
         renderStaffTable();
         renderHolidaysTable();
+        renderLeavesTable();
         setPortalStatus("");
         return true;
       } catch (err) {
@@ -2312,6 +2873,7 @@
         employees = json.employees || [];
         stations = json.stations || [];
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
+        if (Array.isArray(json.leaves)) setLeaveRequests(json.leaves);
         dailyLogs = json.logs || [];
         rangeLogs = dailyLogs.slice();
 
@@ -2325,6 +2887,7 @@
         renderLogsTable();
         renderStaffTable();
         renderHolidaysTable();
+        renderLeavesTable();
 
         el.loginCard.classList.add("hidden");
         el.portalWrap.classList.remove("hidden");
@@ -2416,8 +2979,8 @@
         const deptSlug = (el.monthlyDept.value || "All_Departments").replace(/[^a-zA-Z0-9_-]+/g, "_");
         downloadCSV(
           `KVKU_Monthly_Summary_${ym}_${deptSlug}.csv`,
-          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "Absent", "Total_Hours", "Attendance_Pct"],
-          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysAbsent, r.totalHours, r.rate + "%"])
+          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "On_Leave", "Absent", "Total_Hours", "Attendance_Pct"],
+          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysOnLeave, r.daysAbsent, r.totalHours, r.rate + "%"])
         );
       } else {
         const empId = el.monthlyEmpSelect.value || "employee";
@@ -2497,7 +3060,7 @@
       const q = el.dailySearch.value.trim().toLowerCase();
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
-        if (st === "Present" && r.status === "Absent") return false;
+        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "On Leave")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
         return true;
@@ -2532,6 +3095,38 @@
     el.cancelDeleteHolidayBtn.addEventListener("click", closeDeleteHolidayModal);
     el.deleteHolidayModal.addEventListener("click", (e) => { if (e.target === el.deleteHolidayModal) closeDeleteHolidayModal(); });
     el.confirmDeleteHolidayBtn.addEventListener("click", submitDeleteHoliday);
+
+    // Leave Requests listeners
+    el.leaveStatusFilter.addEventListener("change", renderLeavesTable);
+    el.leaveTypeFilter.addEventListener("change", renderLeavesTable);
+    el.leaveDeptFilter.addEventListener("change", renderLeavesTable);
+    el.leaveSearch.addEventListener("input", renderLeavesTable);
+    el.exportLeavesBtn.addEventListener("click", () => {
+      downloadCSV(
+        `KVKU_Leave_Requests_${serverToday || "export"}.csv`,
+        ["Request_ID", "Submitted_At", "Employee_ID", "Full_Name", "Department", "Leave_Type", "Start_Date", "End_Date", "Days", "Reason", "Status", "Reviewed_At", "HR_Remarks"],
+        currentFilteredLeaves.map(r => [r.id, r.submittedAt, r.employeeId, r.fullName, r.department, r.leaveType, r.startDate, r.endDate, r.days, r.reason, r.status, r.reviewedAt, r.hrRemarks])
+      );
+    });
+
+    el.closeReviewLeaveBtn.addEventListener("click", closeReviewLeaveModal);
+    el.cancelReviewLeaveBtn.addEventListener("click", closeReviewLeaveModal);
+    el.reviewLeaveModal.addEventListener("click", (e) => { if (e.target === el.reviewLeaveModal) closeReviewLeaveModal(); });
+    el.confirmReviewLeaveBtn.addEventListener("click", submitReviewLeave);
+
+    el.openRecordLeaveBtn.addEventListener("click", openRecordLeaveModal);
+    el.closeRecordLeaveBtn.addEventListener("click", closeRecordLeaveModal);
+    el.cancelRecordLeaveBtn.addEventListener("click", closeRecordLeaveModal);
+    el.recordLeaveModal.addEventListener("click", (e) => { if (e.target === el.recordLeaveModal) closeRecordLeaveModal(); });
+    el.recLeaveStart.addEventListener("change", () => {
+      if (!el.recLeaveEnd.value || el.recLeaveEnd.value < el.recLeaveStart.value) el.recLeaveEnd.value = el.recLeaveStart.value;
+    });
+    el.saveRecordLeaveBtn.addEventListener("click", submitRecordLeave);
+
+    el.closeDeleteLeaveBtn.addEventListener("click", closeDeleteLeaveModal);
+    el.cancelDeleteLeaveBtn.addEventListener("click", closeDeleteLeaveModal);
+    el.deleteLeaveModal.addEventListener("click", (e) => { if (e.target === el.deleteLeaveModal) closeDeleteLeaveModal(); });
+    el.confirmDeleteLeaveBtn.addEventListener("click", submitDeleteLeave);
 
     if (adminKey) {
       el.adminSecret.value = adminKey;
