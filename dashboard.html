@@ -474,15 +474,30 @@
       return s || "Leave";
     }
 
-    const WBF_MIN_IN_SEC = 7 * 3600 + 30 * 60;      // 07:30:00
-    const WBF_MAX_IN_STR = "09:00:00";               // Latest on-time clock-in
-    const WBF_MIN_OUT_SEC = 16 * 3600 + 30 * 60;     // 16:30:00
-    const WBF_REQ_HOURS = 9.0;                       // 9 hours daily
+    const WBF_MIN_IN_MIN  = 7 * 60 + 30;  // 07:30
+    const WBF_MAX_IN_MIN  = 9 * 60 + 0;   // 09:00 (09:01+ = Late)
+    const WBF_MIN_OUT_MIN = 16 * 60 + 30; // 16:30
+    const WBF_REQ_MIN     = 9 * 60;       // 9.0 hours
+
+    const TCH_MIN_IN_MIN      = 7 * 60 + 30;  // 07:30
+    const TCH_FLEX_MAX_IN_MIN = 9 * 60 + 30;  // 09:30 (09:31+ = Late on Mon/Tue/Thu)
+    const TCH_FLEX_MIN_OUT    = 14 * 60 + 30; // 14:30
+    const TCH_FLEX_REQ_MIN    = 7 * 60;       // 7.0 hours
+    const TCH_WED_MIN_OUT     = 16 * 60 + 0;  // 16:00
+    const TCH_WED_REQ_MIN     = 8 * 60 + 30;  // 8.5 hours
+    const TCH_FRI_MIN_OUT     = 11 * 60 + 30; // 11:30
+    const TCH_FRI_REQ_MIN     = 4 * 60;       // 4.0 hours
 
     function parseTimeToSeconds(hms) {
       const parts = String(hms || "").split(":").map(Number);
       if (parts.length < 2 || parts.some(isNaN)) return null;
       return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+    }
+
+    function getDayOfWeek(dateStr) {
+      const p = String(dateStr || "").split("-").map(Number);
+      if (p.length !== 3 || p.some(isNaN)) return null;
+      return new Date(p[0], p[1] - 1, p[2]).getDay();
     }
 
     function categoryPillHtml(cat) {
@@ -492,18 +507,24 @@
       return '<span class="pill gray">Unassigned</span>';
     }
 
-    function evaluateCategoryPunchStatus(category, firstIn, lastOut) {
+    function evaluateCategoryPunchStatus(category, firstIn, lastOut, dateStr = "") {
       if (!firstIn) return { status: "Absent", isLate: false, isShort: false };
       const s1 = parseTimeToSeconds(firstIn);
       const s2 = lastOut ? parseTimeToSeconds(lastOut) : null;
+      const inMin = s1 !== null ? Math.floor(s1 / 60) : null;
+      const outMin = s2 !== null ? Math.floor(s2 / 60) : null;
+      const dow = dateStr ? getDayOfWeek(dateStr) : null;
+
+      if (dow === 0 || dow === 6) {
+        return { status: "On Time", isLate: false, isShort: false };
+      }
 
       if (category === "Executives" || category === "AKP") {
-        const isLate = firstIn > WBF_MAX_IN_STR;
+        const isLate = inMin !== null ? (inMin > WBF_MAX_IN_MIN) : (firstIn > "09:00:59");
         let isShort = false;
-        if (s1 !== null && s2 !== null && s2 >= s1) {
-          const effStart = Math.max(s1, WBF_MIN_IN_SEC);
-          const effHours = (s2 - effStart) / 3600;
-          if (effHours < WBF_REQ_HOURS - 0.001 || s2 < WBF_MIN_OUT_SEC) {
+        if (inMin !== null && outMin !== null && s2 >= s1) {
+          const effStart = Math.max(inMin, WBF_MIN_IN_MIN);
+          if ((outMin - effStart) < WBF_REQ_MIN || outMin < WBF_MIN_OUT_MIN) {
             isShort = true;
           }
         }
@@ -512,10 +533,32 @@
       }
 
       if (category === "Teacher") {
-        return { status: "On Time", isLate: false, isShort: false };
+        let maxIn = TCH_FLEX_MAX_IN_MIN;
+        let minOut = TCH_FLEX_MIN_OUT;
+        let reqMin = TCH_FLEX_REQ_MIN;
+        if (dow === 3) {
+          maxIn = TCH_MIN_IN_MIN;
+          minOut = TCH_WED_MIN_OUT;
+          reqMin = TCH_WED_REQ_MIN;
+        } else if (dow === 5) {
+          maxIn = TCH_MIN_IN_MIN;
+          minOut = TCH_FRI_MIN_OUT;
+          reqMin = TCH_FRI_REQ_MIN;
+        }
+        const isLate = inMin !== null ? (inMin > maxIn) : false;
+        let isShort = false;
+        if (inMin !== null && outMin !== null && s2 >= s1) {
+          const effStart = Math.max(inMin, TCH_MIN_IN_MIN);
+          if ((outMin - effStart) < reqMin || outMin < minOut) {
+            isShort = true;
+          }
+        }
+        const status = isLate ? "Late" : (isShort ? "Short Hours" : "On Time");
+        return { status, isLate, isShort };
       }
 
-      const isLate = firstIn > workStartTime;
+      const wsSec = parseTimeToSeconds(workStartTime);
+      const isLate = (inMin !== null && wsSec !== null) ? (inMin > Math.floor(wsSec / 60)) : (firstIn > workStartTime);
       return { status: isLate ? "Late" : "On Time", isLate, isShort: false };
     }
 
@@ -569,7 +612,7 @@
             onTime++;
             ds.onTime++;
           } else {
-            const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut);
+            const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut, activeDate);
             status = evalRes.status;
             if (status === "Late") {
               late++;
@@ -638,13 +681,13 @@
       el.kpiRate.textContent = holiday ? "Holiday" : (rate + "%");
       el.kpiRateSub.textContent = holiday ? `${present} on holiday duty` : `${present} of ${total} active staff`;
       el.rateBarFill.style.width = rate + "%";
-      el.kpiWorkStart.textContent = holiday ? holiday.name : "Exec/AKP: 07:30–09:00 (9h) • Teacher: Flexi";
+      el.kpiWorkStart.textContent = holiday ? holiday.name : "Exec/AKP: 9h WBF • Teacher: 7h / Wed 8.5h / Fri 4h";
       el.kpiPresent.textContent = present;
       el.kpiInBuilding.textContent = `${onSiteNow} currently on-site`;
       el.kpiOnTime.textContent = onTime;
       el.kpiOnTimePct.textContent = holiday ? "Holiday duty staff" : `${onTimePct}% of present`;
       el.kpiLate.textContent = late + shortHrs;
-      el.kpiLateSub.textContent = shortHrs > 0 ? `${late} late, ${shortHrs} short (< 9h)` : "Click to view list";
+      el.kpiLateSub.textContent = shortHrs > 0 ? `${late} late, ${shortHrs} short hours` : "Click to view list";
       el.kpiAbsent.textContent = absent;
       el.kpiAbsentLabel.textContent = holiday ? "Absent (Holiday)" : "Not Clocked In";
       if (holiday) {

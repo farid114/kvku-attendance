@@ -369,7 +369,7 @@
           <div class="kpi k-amber">
             <span class="label">Late / Short Hrs</span>
             <span class="val" id="kpiLate">0</span>
-            <span class="sub" id="kpiLateSub">Late clock-in or &lt; 9h (WBF)</span>
+            <span class="sub" id="kpiLateSub">Late clock-in or short hours</span>
           </div>
           <div class="kpi k-red">
             <span class="label">Absent</span>
@@ -405,7 +405,7 @@
                 <option value="Present">Present (All)</option>
                 <option value="On Time">On Time</option>
                 <option value="Late">Late</option>
-                <option value="Short Hours">Short Hours (&lt; 9h)</option>
+                <option value="Short Hours">Short Hours</option>
                 <option value="Absent">Absent</option>
                 <option value="Leave">Leave</option>
                 <option value="MC">MC (Sick Leave)</option>
@@ -1069,7 +1069,7 @@
         <div>
           <label for="addCategory">Staff Category *</label>
           <select id="addCategory">
-            <option value="Teacher">Teacher (Flexi Hours)</option>
+            <option value="Teacher">Teacher (M/T/Th 7h • Wed 8.5h • Fri 4h)</option>
             <option value="AKP">AKP (07:30–09:00, 9h/day)</option>
             <option value="Executives">Executives (07:30–09:00, 9h/day)</option>
           </select>
@@ -1126,7 +1126,7 @@
           <label for="editCategory">Staff Category *</label>
           <select id="editCategory">
             <option value="">-- Select Category --</option>
-            <option value="Teacher">Teacher (Flexi Hours)</option>
+            <option value="Teacher">Teacher (M/T/Th 7h • Wed 8.5h • Fri 4h)</option>
             <option value="AKP">AKP (07:30–09:00, 9h/day)</option>
             <option value="Executives">Executives (07:30–09:00, 9h/day)</option>
           </select>
@@ -1945,13 +1945,32 @@
     }
 
     // ================= CATEGORY WORKING HOURS ENGINE =================
-    // Executives & AKP (WBF): Flexi clock-in 07:30-09:00, clock-out 16:30-18:00, 9.0 working hours/day.
-    // Teacher: Flexi hours (timetables vary; not flagged late against 08:00/09:00).
+    // Minutes-based comparison enforces 59-second grace (e.g. 07:30:59 = On Time, 07:31:00 = Late).
+    // Executives & AKP (WBF): In 07:30–09:00, Out 16:30–18:00, 9.0h (540 min) daily.
+    // Teacher (Option A — Day-of-Week Aware):
+    //   Mon/Tue/Thu: Flexi In 07:30–09:30 (09:31+ Late), 7.0h (420 min), Out >= 14:30.
+    //   Wednesday:   Fixed 07:30–16:00 (07:31+ Late), 8.5h (510 min), Out >= 16:00.
+    //   Friday:      Fixed 07:30–11:30 (07:31+ Late), 4.0h (240 min), Out >= 11:30.
     // Unassigned (blank): falls back to campus default workStartTime.
-    const WBF_MIN_IN_SEC = 7 * 3600 + 30 * 60;      // 07:30:00
-    const WBF_MAX_IN_STR = "09:00:00";               // Latest on-time clock-in
-    const WBF_MIN_OUT_SEC = 16 * 3600 + 30 * 60;     // 16:30:00
-    const WBF_REQ_HOURS = 9.0;                       // 9 hours daily
+    const WBF_MIN_IN_MIN  = 7 * 60 + 30;  // 07:30
+    const WBF_MAX_IN_MIN  = 9 * 60 + 0;   // 09:00 (09:01+ = Late)
+    const WBF_MIN_OUT_MIN = 16 * 60 + 30; // 16:30
+    const WBF_REQ_MIN     = 9 * 60;       // 9.0 hours
+
+    const TCH_MIN_IN_MIN      = 7 * 60 + 30;  // 07:30
+    const TCH_FLEX_MAX_IN_MIN = 9 * 60 + 30;  // 09:30 (09:31+ = Late on Mon/Tue/Thu)
+    const TCH_FLEX_MIN_OUT    = 14 * 60 + 30; // 14:30
+    const TCH_FLEX_REQ_MIN    = 7 * 60;       // 7.0 hours
+    const TCH_WED_MIN_OUT     = 16 * 60 + 0;  // 16:00
+    const TCH_WED_REQ_MIN     = 8 * 60 + 30;  // 8.5 hours
+    const TCH_FRI_MIN_OUT     = 11 * 60 + 30; // 11:30
+    const TCH_FRI_REQ_MIN     = 4 * 60;       // 4.0 hours
+
+    function getDayOfWeek(dateStr) {
+      const p = String(dateStr || "").split("-").map(Number);
+      if (p.length !== 3 || p.some(isNaN)) return null;
+      return new Date(p[0], p[1] - 1, p[2]).getDay();
+    }
 
     function categoryPillHtml(cat) {
       if (cat === "Executives") return '<span class="pill indigo">Executives</span>';
@@ -1960,9 +1979,17 @@
       return '<span class="pill gray">Unassigned</span>';
     }
 
-    function categoryScheduleDesc(cat) {
+    function categoryScheduleDesc(cat, dateStr = "") {
       if (cat === "Executives" || cat === "AKP") return "Flexi WBF (In 07:30–09:00 • Out 16:30–18:00 • 9h/day)";
-      if (cat === "Teacher") return "Flexi Hours (Teacher Timetable)";
+      if (cat === "Teacher") {
+        if (dateStr) {
+          const dow = getDayOfWeek(dateStr);
+          if (dow === 3) return "Wed Fixed (07:30–16:00 • 8.5h)";
+          if (dow === 5) return "Fri Fixed (07:30–11:30 • 4.0h)";
+          if (dow === 1 || dow === 2 || dow === 4) return "Mon/Tue/Thu Flexi (In 07:30–09:30 • 7.0h)";
+        }
+        return "M/T/Th Flexi 7h (07:30–09:30 in) • Wed 07:30–16:00 • Fri 07:30–11:30";
+      }
       return "Default Start: " + workStartTime;
     }
 
@@ -1972,19 +1999,26 @@
       return empCat === filterVal;
     }
 
-    function evaluateCategoryPunchStatus(category, firstIn, lastOut) {
+    function evaluateCategoryPunchStatus(category, firstIn, lastOut, dateStr = "") {
       if (!firstIn) return { status: "Absent", isLate: false, isShort: false, hoursNum: 0 };
       const s1 = parseTimeToSeconds(firstIn);
       const s2 = lastOut ? parseTimeToSeconds(lastOut) : null;
       const actualHours = (s1 !== null && s2 !== null && s2 >= s1) ? (s2 - s1) / 3600 : 0;
+      const inMin = s1 !== null ? Math.floor(s1 / 60) : null;
+      const outMin = s2 !== null ? Math.floor(s2 / 60) : null;
+      const dow = dateStr ? getDayOfWeek(dateStr) : null;
+
+      // Weekends are never marked Late or Short Hours
+      if (dow === 0 || dow === 6) {
+        return { status: "On Time", isLate: false, isShort: false, hoursNum: actualHours };
+      }
 
       if (category === "Executives" || category === "AKP") {
-        const isLate = firstIn > WBF_MAX_IN_STR;
+        const isLate = inMin !== null ? (inMin > WBF_MAX_IN_MIN) : (firstIn > "09:00:59");
         let isShort = false;
-        if (s1 !== null && s2 !== null && s2 >= s1) {
-          const effStart = Math.max(s1, WBF_MIN_IN_SEC);
-          const effHours = (s2 - effStart) / 3600;
-          if (effHours < WBF_REQ_HOURS - 0.001 || s2 < WBF_MIN_OUT_SEC) {
+        if (inMin !== null && outMin !== null && s2 >= s1) {
+          const effStart = Math.max(inMin, WBF_MIN_IN_MIN);
+          if ((outMin - effStart) < WBF_REQ_MIN || outMin < WBF_MIN_OUT_MIN) {
             isShort = true;
           }
         }
@@ -1993,11 +2027,35 @@
       }
 
       if (category === "Teacher") {
-        return { status: "On Time", isLate: false, isShort: false, hoursNum: actualHours };
+        let maxIn = TCH_FLEX_MAX_IN_MIN;
+        let minOut = TCH_FLEX_MIN_OUT;
+        let reqMin = TCH_FLEX_REQ_MIN;
+        if (dow === 3) {
+          // Wednesday: 07:30 - 16:00 (8.5h)
+          maxIn = TCH_MIN_IN_MIN;
+          minOut = TCH_WED_MIN_OUT;
+          reqMin = TCH_WED_REQ_MIN;
+        } else if (dow === 5) {
+          // Friday: 07:30 - 11:30 (4.0h)
+          maxIn = TCH_MIN_IN_MIN;
+          minOut = TCH_FRI_MIN_OUT;
+          reqMin = TCH_FRI_REQ_MIN;
+        }
+        const isLate = inMin !== null ? (inMin > maxIn) : false;
+        let isShort = false;
+        if (inMin !== null && outMin !== null && s2 >= s1) {
+          const effStart = Math.max(inMin, TCH_MIN_IN_MIN);
+          if ((outMin - effStart) < reqMin || outMin < minOut) {
+            isShort = true;
+          }
+        }
+        const status = isLate ? "Late" : (isShort ? "Short Hours" : "On Time");
+        return { status, isLate, isShort, hoursNum: actualHours };
       }
 
-      // Unassigned fallback
-      const isLate = firstIn > workStartTime;
+      // Unassigned fallback (campus default workStartTime with 59s grace)
+      const wsSec = parseTimeToSeconds(workStartTime);
+      const isLate = (inMin !== null && wsSec !== null) ? (inMin > Math.floor(wsSec / 60)) : (firstIn > workStartTime);
       return { status: isLate ? "Late" : "On Time", isLate, isShort: false, hoursNum: actualHours };
     }
 
@@ -2033,7 +2091,7 @@
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
 
-        const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut);
+        const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut, selectedDate);
         const totalHours = (firstIn && lastOut && evalRes.hoursNum > 0) ? evalRes.hoursNum.toFixed(2) + " h" : "";
 
         let status = holiday ? "Holiday" : (approvedLeave ? (approvedIsMc ? "MC" : "Leave") : "Absent");
@@ -2064,11 +2122,11 @@
       }
 
       el.kpiActive.textContent = activeEmployees.length;
-      el.kpiWorkStart.textContent = "Exec/AKP: 07:30–09:00 (9h) • Teacher: Flexi";
+      el.kpiWorkStart.textContent = "Exec/AKP: 9h WBF • Teacher: 7h / Wed 8.5h / Fri 4h";
       el.kpiPresent.textContent = presentCount;
       el.kpiOnTime.textContent = holiday ? (presentCount + " holiday duty") : (onTimeCount + " on time");
       el.kpiLate.textContent = lateCount + shortCount;
-      el.kpiLateSub.textContent = shortCount > 0 ? `${lateCount} late, ${shortCount} short (< 9h)` : "Exec/AKP > 09:00 or < 9h";
+      el.kpiLateSub.textContent = shortCount > 0 ? `${lateCount} late, ${shortCount} short hours` : "Late clock-in or short hours";
       el.kpiAbsent.textContent = absentCount;
       if (holiday) {
         el.kpiAbsentSub.textContent = "Public holiday: " + holiday.name;
@@ -2103,7 +2161,7 @@
       const dailyHol = getHolidayForDate(el.dailyDate.value);
       const catLabel = cat ? (cat === "UNASSIGNED" ? " • Category: Unassigned" : ` • Category: ${cat}`) : "";
       el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value}${dailyHol ? " — " + dailyHol.name : ""})`;
-      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dailyHol ? " • Public Holiday (" + dailyHol.scope + "): " + dailyHol.name : ""}${dept ? " • Department: " + dept : ""}${catLabel} • Exec/AKP: 07:30–09:00 (9h) | Teacher: Flexi`;
+      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dailyHol ? " • Public Holiday (" + dailyHol.scope + "): " + dailyHol.name : ""}${dept ? " • Department: " + dept : ""}${catLabel} • Exec/AKP: 9h WBF | Teacher: M/T/Th 7h, Wed 07:30–16:00, Fri 07:30–11:30`;
 
       if (filtered.length === 0) {
         el.dailyTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
@@ -2155,7 +2213,7 @@
     function openEmployeeModal(row) {
       activeDetailEmpId = row.id;
       el.modalTitle.textContent = `${row.name} (${row.id})`;
-      el.modalSub.textContent = `${row.department} • ${row.category || "Unassigned"} (${categoryScheduleDesc(row.category)}) • Date: ${el.dailyDate.value} • Status: ${row.status}`;
+      el.modalSub.textContent = `${row.department} • ${row.category || "Unassigned"} (${categoryScheduleDesc(row.category, el.dailyDate.value)}) • Date: ${el.dailyDate.value} • Status: ${row.status}`;
       if (row.punches.length === 0) {
         if (row.leave) {
           el.modalTbody.innerHTML = `<tr><td colspan="7" style="padding:16px;color:#5eead4;"><strong>Approved Leave:</strong> ${esc(row.leave.leaveType)} (${esc(row.leave.startDate)} to ${esc(row.leave.endDate)})<br/><span style="color:#cbd5e1;font-size:0.84rem;">Reason: ${esc(row.leave.reason)}${row.leave.hrRemarks ? " • HR Remarks: " + esc(row.leave.hrRemarks) : ""}</span></td></tr>`;
@@ -2270,13 +2328,13 @@
       return map;
     }
 
-    function summarizeDayPunches(punches, category = "") {
+    function summarizeDayPunches(punches, category = "", dateStr = "") {
       const sorted = punches.slice().sort((a, b) => a.time.localeCompare(b.time));
       const inP = sorted.filter(p => p.action === "IN");
       const outP = sorted.filter(p => p.action === "OUT");
       const firstIn = inP.length > 0 ? inP[0].time : (sorted.length > 0 ? sorted[0].time : "");
       const lastOut = outP.length > 0 ? outP[outP.length - 1].time : "";
-      const evalRes = evaluateCategoryPunchStatus(category, firstIn, lastOut);
+      const evalRes = evaluateCategoryPunchStatus(category, firstIn, lastOut, dateStr);
       const stationSet = Array.from(new Set(sorted.map(p => {
         const tag = p.source === "MOBILE_GPS" ? "Mobile"
           : (p.source === "HR_MANUAL" ? "HR Manual"
@@ -2325,7 +2383,7 @@
         let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysShort = 0, daysLeave = 0, daysMc = 0, totalHours = 0;
 
         for (const [dateStr, punches] of dMap.entries()) {
-          const day = summarizeDayPunches(punches, empCat);
+          const day = summarizeDayPunches(punches, empCat, dateStr);
           if (day.firstIn) {
             daysPresent++;
             const dp = dateStr.split("-").map(Number);
@@ -2387,7 +2445,7 @@
       el.mkpi2Sub.textContent = `${sumOnTime} on time`;
       el.mkpi3Label.textContent = "Late / Short Hrs";
       el.mkpi3Val.textContent = sumLate + sumShort;
-      el.mkpi3Sub.textContent = sumShort > 0 ? `${sumLate} late, ${sumShort} short (< 9h)` : "Exec/AKP > 09:00 or < 9h";
+      el.mkpi3Sub.textContent = sumShort > 0 ? `${sumLate} late, ${sumShort} short hours` : "Late clock-in or short hours";
       const holNote = meta.weekdayHolidays > 0 ? ` (excl. ${meta.weekdayHolidays} public holiday${meta.weekdayHolidays === 1 ? "" : "s"})` : "";
       el.mkpi4Label.textContent = "Avg Attendance Rate";
       el.mkpi4Val.textContent = avgRate + "%";
@@ -2460,7 +2518,7 @@
         const punches = dMap.get(dateStr) || [];
 
         if (punches.length > 0) {
-          const day = summarizeDayPunches(punches, empCat);
+          const day = summarizeDayPunches(punches, empCat, dateStr);
           daysPresent++;
           totalHours += day.hoursNum;
           let status = day.evalStatus;
@@ -2529,12 +2587,14 @@
       el.mkpi1Sub.textContent = `${daysOnTime} on time`;
       el.mkpi2Label.textContent = "Total Hours";
       el.mkpi2Val.textContent = totalHours.toFixed(1) + "h";
-      el.mkpi2Sub.textContent = (empCat === "Executives" || empCat === "AKP") ? "Target: 9.0h / weekday" : "Clock-in to clock-out";
-      el.mkpi3Label.textContent = (empCat === "Executives" || empCat === "AKP") ? "Late / Short Hrs" : "Late Days";
+      el.mkpi2Sub.textContent = (empCat === "Executives" || empCat === "AKP")
+        ? "Target: 9.0h / weekday"
+        : (empCat === "Teacher" ? "M/T/Th 7h • Wed 8.5h • Fri 4h" : "Clock-in to clock-out");
+      el.mkpi3Label.textContent = (empCat === "Executives" || empCat === "AKP" || empCat === "Teacher") ? "Late / Short Hrs" : "Late Days";
       el.mkpi3Val.textContent = daysLate + daysShort;
       el.mkpi3Sub.textContent = (empCat === "Executives" || empCat === "AKP")
         ? `${daysLate} late (>09:00), ${daysShort} short (<9h)`
-        : (empCat === "Teacher" ? "Flexi teacher schedule" : `After ${workStartTime}`);
+        : (empCat === "Teacher" ? `${daysLate} late, ${daysShort} short hours` : `After ${workStartTime}`);
       el.mkpi4Label.textContent = "Absent Weekdays";
       el.mkpi4Val.textContent = daysAbsent;
       const subParts = [];
