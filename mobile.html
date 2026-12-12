@@ -138,11 +138,11 @@
       <p style="font-size:0.9rem;color:#94a3b8;">Sign in with your Employee ID and personal PIN.</p>
       <div>
         <label for="empId">Employee ID</label>
-        <input id="empId" type="text" autocomplete="username" placeholder="Enter ID" />
+        <input id="empId" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="username" placeholder="Enter ID" />
       </div>
       <div>
         <label for="empPin">Personal PIN</label>
-        <input id="empPin" type="password" inputmode="numeric" placeholder="Enter PIN" />
+        <input id="empPin" type="password" inputmode="numeric" pattern="[0-9]*" placeholder="Enter PIN" />
       </div>
       <button class="primary" id="loginBtn" type="button">Continue</button>
       <div class="status hidden" id="loginStatus"></div>
