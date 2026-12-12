@@ -109,15 +109,13 @@
     .rate-bar-bg { width: 100%; height: 10px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin-top: 4px; }
     .rate-bar-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #3b82f6); border-radius: 999px; width: 0%; transition: width 0.5s ease; }
 
-    /* Main Split: Department Breakdown + Live Activity Feed */
-    .main-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
-    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+    /* Section Header */
     .section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
     .section-head h2 { font-size: 1.05rem; }
     .section-head span { font-size: 0.8rem; color: var(--muted); }
 
-    /* Department Bars */
-    .dept-list { display: flex; flex-direction: column; gap: 12px; max-height: 370px; overflow-y: auto; padding-right: 4px; }
+    /* Department Bars (Full-Width Responsive Grid) */
+    .dept-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; max-height: 360px; overflow-y: auto; padding-right: 4px; }
     .dept-row {
       background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
       cursor: pointer; transition: border-color 0.15s;
@@ -130,19 +128,7 @@
     .stacked-bar { height: 9px; background: #1e293b; border-radius: 999px; overflow: hidden; display: flex; }
     .seg-ontime { background: var(--green); height: 100%; transition: width 0.4s; }
     .seg-late { background: var(--amber); height: 100%; transition: width 0.4s; }
-    .dept-legend { display: flex; gap: 12px; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
-
-    /* Live Feed */
-    .feed-list { display: flex; flex-direction: column; gap: 8px; max-height: 370px; overflow-y: auto; padding-right: 4px; }
-    .feed-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
-    }
-    .feed-item.new-flash { border-color: var(--green); background: rgba(34,197,94,0.12); }
-    .feed-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .feed-who strong { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .feed-who small { font-size: 0.76rem; color: var(--muted); }
-    .feed-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .dept-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
     .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
 
     /* Pills */
@@ -290,26 +276,14 @@
         </div>
       </section>
 
-      <!-- Middle Split: Department Breakdown & Live Punch Stream -->
-      <section class="main-grid">
-        <div class="card">
-          <div class="section-head">
-            <h2>Department Attendance Breakdown</h2>
-            <span>Click a department to filter below</span>
-          </div>
-          <div class="dept-list" id="deptList">
-            <div class="empty">Loading departments...</div>
-          </div>
+      <!-- Department Attendance Breakdown -->
+      <section class="card">
+        <div class="section-head">
+          <h2>Department Attendance Breakdown</h2>
+          <span>Click a department to filter below</span>
         </div>
-
-        <div class="card">
-          <div class="section-head">
-            <h2>Live Clock-In / Clock-Out Feed</h2>
-            <span id="feedCount">0 punches today</span>
-          </div>
-          <div class="feed-list" id="feedList">
-            <div class="empty">No clock-ins recorded yet for this date.</div>
-          </div>
+        <div class="dept-list" id="deptList">
+          <div class="empty" style="grid-column:1 / -1;">Loading departments...</div>
         </div>
       </section>
 
@@ -374,8 +348,6 @@
     let logs = [];
     let staffRows = [];
     let activeFilter = "all";
-    let seenLogKeys = new Set();
-    let firstLoadDone = false;
 
     const el = {
       loginCard: document.getElementById("loginCard"),
@@ -412,8 +384,6 @@
       kpiAbsentSub: document.getElementById("kpiAbsentSub"),
 
       deptList: document.getElementById("deptList"),
-      feedList: document.getElementById("feedList"),
-      feedCount: document.getElementById("feedCount"),
 
       staffSection: document.getElementById("staffSection"),
       deptFilter: document.getElementById("deptFilter"),
@@ -530,9 +500,7 @@
         el.dashHolidayBanner.classList.add("hidden");
       }
 
-      const empById = new Map();
       const activeStaff = employees.filter(e => String(e.status || "").toLowerCase() === "active");
-      for (const e of activeStaff) empById.set(e.id, e);
 
       const logsByEmp = new Map();
       for (const l of logs) {
@@ -656,7 +624,7 @@
       // Render Department Breakdown
       const deptArr = Array.from(deptStats.values()).sort((a, b) => a.name.localeCompare(b.name));
       if (deptArr.length === 0) {
-        el.deptList.innerHTML = '<div class="empty">No active staff configured yet.</div>';
+        el.deptList.innerHTML = '<div class="empty" style="grid-column:1 / -1;">No active staff configured yet.</div>';
       } else {
         el.deptList.innerHTML = deptArr.map(d => {
           const dPresent = d.onTime + d.late;
@@ -692,43 +660,6 @@
           });
         });
       }
-
-      // Render Live Activity Feed (most recent 35 punches)
-      const sortedLogs = logs.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
-      el.feedCount.textContent = `${sortedLogs.length} punch${sortedLogs.length === 1 ? "" : "es"} recorded`;
-
-      if (sortedLogs.length === 0) {
-        el.feedList.innerHTML = '<div class="empty">No clock-ins recorded yet for this date.</div>';
-      } else {
-        const recent = sortedLogs.slice(0, 35);
-        el.feedList.innerHTML = recent.map(l => {
-          const logKey = `${l.timestamp}|${l.employeeId}|${l.action}`;
-          const isNew = firstLoadDone && !seenLogKeys.has(logKey);
-          const emp = empById.get(l.employeeId);
-          const deptLabel = emp && emp.department ? emp.department : "";
-          const srcLabel = l.source === "MOBILE_GPS" ? "Mobile GPS" : (l.source === "KIOSK_OFFLINE" ? "Kiosk (Offline)" : (l.source === "HR_MANUAL" ? "HR Manual" : (l.source === "HR_EDITED" ? "HR Edited" : "Kiosk PC")));
-          return `
-            <div class="feed-item${isNew ? " new-flash" : ""}">
-              <div class="feed-who">
-                <strong>${esc(l.fullName || l.employeeId)}</strong>
-                <small>${esc(l.employeeId)}${deptLabel ? " • " + esc(deptLabel) : ""} • ${esc(l.stationName)}</small>
-              </div>
-              <div class="feed-right">
-                <span class="mono">${esc(l.time)}</span>
-                <div style="display:flex;gap:5px;">
-                  <span class="pill ${l.action === "IN" ? "green" : "orange"}">${esc(l.action)}</span>
-                  <span class="pill ${l.source === "MOBILE_GPS" ? "blue" : (l.source === "HR_MANUAL" ? "purple" : (l.source === "HR_EDITED" ? "orange" : "gray"))}">${esc(srcLabel)}</span>
-                </div>
-              </div>
-            </div>
-          `;
-        }).join("");
-
-        for (const l of sortedLogs) {
-          seenLogKeys.add(`${l.timestamp}|${l.employeeId}|${l.action}`);
-        }
-      }
-      firstLoadDone = true;
 
       renderStaffTable();
     }
@@ -846,8 +777,6 @@
         if (Array.isArray(json.holidays)) setHolidays(json.holidays);
         if (Array.isArray(json.leaves)) leaveRequests = json.leaves;
         logs = json.logs || [];
-        seenLogKeys.clear();
-        firstLoadDone = false;
 
         el.loginCard.classList.add("hidden");
         el.dashWrap.classList.remove("hidden");
@@ -890,8 +819,6 @@
     el.refreshNowBtn.addEventListener("click", () => refreshDashboard(false));
     el.refreshInterval.addEventListener("change", schedulePolling);
     el.viewDate.addEventListener("change", () => {
-      seenLogKeys.clear();
-      firstLoadDone = false;
       refreshDashboard(false);
     });
 

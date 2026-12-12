@@ -1,4 +1,4 @@
-const CACHE_NAME = "kvku-attendance-v14";
+const CACHE_NAME = "kvku-attendance-v15";
 const SHELL_FILES = [
   "./",
   "./index.html",
