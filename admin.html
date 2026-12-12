@@ -157,6 +157,7 @@
     .pill.purple { background: rgba(168,85,247,0.22); color: #d8b4fe; }
     .pill.teal { background: rgba(20,184,166,0.2); color: #5eead4; }
     .pill.cyan { background: rgba(14,165,233,0.22); color: #7dd3fc; }
+    .pill.indigo { background: rgba(99,102,241,0.24); color: #a5b4fc; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
     tbody tr.holiday-row { background: rgba(168,85,247,0.09); }
     tbody tr.leave-row { background: rgba(20,184,166,0.09); }
@@ -366,9 +367,9 @@
             <span class="sub" id="kpiOnTime">0 on time</span>
           </div>
           <div class="kpi k-amber">
-            <span class="label">Late</span>
+            <span class="label">Late / Short Hrs</span>
             <span class="val" id="kpiLate">0</span>
-            <span class="sub">After work start time</span>
+            <span class="sub" id="kpiLateSub">Late clock-in or &lt; 9h (WBF)</span>
           </div>
           <div class="kpi k-red">
             <span class="label">Absent</span>
@@ -388,12 +389,23 @@
               <select id="dailyDept"><option value="">All Departments</option></select>
             </div>
             <div class="f">
+              <label for="dailyCat">Category</label>
+              <select id="dailyCat">
+                <option value="">All Categories</option>
+                <option value="Executives">Executives</option>
+                <option value="Teacher">Teacher</option>
+                <option value="AKP">AKP</option>
+                <option value="UNASSIGNED">Unassigned</option>
+              </select>
+            </div>
+            <div class="f">
               <label for="dailyStatus">Attendance Status</label>
               <select id="dailyStatus">
                 <option value="">All Statuses</option>
                 <option value="Present">Present (All)</option>
                 <option value="On Time">On Time</option>
                 <option value="Late">Late</option>
+                <option value="Short Hours">Short Hours (&lt; 9h)</option>
                 <option value="Absent">Absent</option>
                 <option value="Leave">Leave</option>
                 <option value="MC">MC (Sick Leave)</option>
@@ -423,6 +435,7 @@
                   <th>Employee ID</th>
                   <th>Full Name</th>
                   <th>Department</th>
+                  <th>Category</th>
                   <th>First Clock-In</th>
                   <th>Last Clock-Out</th>
                   <th>Total Hours</th>
@@ -431,7 +444,7 @@
                 </tr>
               </thead>
               <tbody id="dailyTbody">
-                <tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px;">Loading attendance data...</td></tr>
+                <tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:24px;">Loading attendance data...</td></tr>
               </tbody>
             </table>
           </div>
@@ -486,6 +499,16 @@
               <label for="monthlyDept">Department</label>
               <select id="monthlyDept"><option value="">All Departments</option></select>
             </div>
+            <div class="f">
+              <label for="monthlyCat">Category</label>
+              <select id="monthlyCat">
+                <option value="">All Categories</option>
+                <option value="Executives">Executives</option>
+                <option value="Teacher">Teacher</option>
+                <option value="AKP">AKP</option>
+                <option value="UNASSIGNED">Unassigned</option>
+              </select>
+            </div>
             <div class="f grow hidden" id="monthlyEmpWrap">
               <label for="monthlyEmpSelect">Select Employee (By Name)</label>
               <select id="monthlyEmpSelect"><option value="">-- Choose Employee --</option></select>
@@ -526,18 +549,20 @@
                   <th>Employee ID</th>
                   <th>Full Name</th>
                   <th>Department</th>
-                  <th>Days Present</th>
+                  <th>Category</th>
+                  <th>Present</th>
                   <th>On Time</th>
                   <th>Late</th>
+                  <th>Short</th>
                   <th>Leave</th>
                   <th>MC</th>
                   <th>Absent</th>
                   <th>Total Hours</th>
-                  <th>Attendance %</th>
+                  <th>Rate %</th>
                 </tr>
               </thead>
               <tbody id="monthlyDeptTbody">
-                <tr><td colspan="11" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
+                <tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
               </tbody>
             </table>
           </div>
@@ -702,6 +727,16 @@
               <label for="staffDeptFilter">Department</label>
               <select id="staffDeptFilter"><option value="">All Departments</option></select>
             </div>
+            <div class="f">
+              <label for="staffCatFilter">Category</label>
+              <select id="staffCatFilter">
+                <option value="">All Categories</option>
+                <option value="Executives">Executives</option>
+                <option value="Teacher">Teacher</option>
+                <option value="AKP">AKP</option>
+                <option value="UNASSIGNED">Unassigned</option>
+              </select>
+            </div>
             <div class="f grow">
               <label for="staffSearch">Search Staff</label>
               <input id="staffSearch" type="text" placeholder="Search by ID, name, or department..." />
@@ -723,13 +758,14 @@
                   <th>Employee ID</th>
                   <th>Full Name</th>
                   <th>Department</th>
+                  <th>Category</th>
                   <th>Account</th>
                   <th>Face Status</th>
                   <th class="no-print">Actions</th>
                 </tr>
               </thead>
               <tbody id="staffTbody">
-                <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:24px;">No staff loaded yet.</td></tr>
+                <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">No staff loaded yet.</td></tr>
               </tbody>
             </table>
           </div>
@@ -1026,9 +1062,17 @@
           <label for="addFullName">Full Name *</label>
           <input id="addFullName" type="text" placeholder="Enter employee full name" autocomplete="off" />
         </div>
-        <div class="form-full">
+        <div>
           <label for="addDept">Department</label>
-          <input id="addDept" type="text" list="deptOptionsList" placeholder="Select existing or type new department" autocomplete="off" />
+          <input id="addDept" type="text" list="deptOptionsList" placeholder="Select or type department" autocomplete="off" />
+        </div>
+        <div>
+          <label for="addCategory">Staff Category *</label>
+          <select id="addCategory">
+            <option value="Teacher">Teacher (Flexi Hours)</option>
+            <option value="AKP">AKP (07:30–09:00, 9h/day)</option>
+            <option value="Executives">Executives (07:30–09:00, 9h/day)</option>
+          </select>
         </div>
         <div class="form-full">
           <label for="addPin">Personal Mobile PIN * (min 4 digits)</label>
@@ -1074,9 +1118,18 @@
           <label for="editFullName">Full Name *</label>
           <input id="editFullName" type="text" placeholder="Enter employee full name" autocomplete="off" />
         </div>
-        <div class="form-full">
+        <div>
           <label for="editDept">Department</label>
-          <input id="editDept" type="text" list="deptOptionsList" placeholder="Select existing or type new department" autocomplete="off" />
+          <input id="editDept" type="text" list="deptOptionsList" placeholder="Select or type department" autocomplete="off" />
+        </div>
+        <div>
+          <label for="editCategory">Staff Category *</label>
+          <select id="editCategory">
+            <option value="">-- Select Category --</option>
+            <option value="Teacher">Teacher (Flexi Hours)</option>
+            <option value="AKP">AKP (07:30–09:00, 9h/day)</option>
+            <option value="Executives">Executives (07:30–09:00, 9h/day)</option>
+          </select>
         </div>
         <div class="form-full">
           <label for="editPin">Reset Personal PIN (Optional)</label>
@@ -1436,12 +1489,14 @@
       kpiPresent: document.getElementById("kpiPresent"),
       kpiOnTime: document.getElementById("kpiOnTime"),
       kpiLate: document.getElementById("kpiLate"),
+      kpiLateSub: document.getElementById("kpiLateSub"),
       kpiAbsent: document.getElementById("kpiAbsent"),
       kpiAbsentSub: document.getElementById("kpiAbsentSub"),
       dailyHolidayBanner: document.getElementById("dailyHolidayBanner"),
 
       dailyDate: document.getElementById("dailyDate"),
       dailyDept: document.getElementById("dailyDept"),
+      dailyCat: document.getElementById("dailyCat"),
       dailyStatus: document.getElementById("dailyStatus"),
       dailySearch: document.getElementById("dailySearch"),
       dailyCountInfo: document.getElementById("dailyCountInfo"),
@@ -1464,6 +1519,7 @@
       mkpi4Sub: document.getElementById("mkpi4Sub"),
       monthlyPicker: document.getElementById("monthlyPicker"),
       monthlyDept: document.getElementById("monthlyDept"),
+      monthlyCat: document.getElementById("monthlyCat"),
       monthlyEmpWrap: document.getElementById("monthlyEmpWrap"),
       monthlyEmpSelect: document.getElementById("monthlyEmpSelect"),
       monthlySearchWrap: document.getElementById("monthlySearchWrap"),
@@ -1502,6 +1558,7 @@
 
       staffEnrollFilter: document.getElementById("staffEnrollFilter"),
       staffDeptFilter: document.getElementById("staffDeptFilter"),
+      staffCatFilter: document.getElementById("staffCatFilter"),
       staffSearch: document.getElementById("staffSearch"),
       staffSummaryInfo: document.getElementById("staffSummaryInfo"),
       staffTbody: document.getElementById("staffTbody"),
@@ -1520,6 +1577,7 @@
       addStatus: document.getElementById("addStatus"),
       addFullName: document.getElementById("addFullName"),
       addDept: document.getElementById("addDept"),
+      addCategory: document.getElementById("addCategory"),
       addPin: document.getElementById("addPin"),
       genAddPinBtn: document.getElementById("genAddPinBtn"),
       addStaffStatus: document.getElementById("addStaffStatus"),
@@ -1533,6 +1591,7 @@
       editStatus: document.getElementById("editStatus"),
       editFullName: document.getElementById("editFullName"),
       editDept: document.getElementById("editDept"),
+      editCategory: document.getElementById("editCategory"),
       editPin: document.getElementById("editPin"),
       genEditPinBtn: document.getElementById("genEditPinBtn"),
       editFaceBadge: document.getElementById("editFaceBadge"),
@@ -1853,10 +1912,12 @@
 
     function populateMonthlyEmployeeSelect() {
       const dept = el.monthlyDept.value;
+      const cat = el.monthlyCat.value;
       const prevEmp = el.monthlyEmpSelect.value;
       const list = employees
         .filter(e => String(e.status || "").toLowerCase() === "active")
         .filter(e => !dept || e.department === dept)
+        .filter(e => matchesCategoryFilter(e.category || "", cat))
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -1883,6 +1944,63 @@
       return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
     }
 
+    // ================= CATEGORY WORKING HOURS ENGINE =================
+    // Executives & AKP (WBF): Flexi clock-in 07:30-09:00, clock-out 16:30-18:00, 9.0 working hours/day.
+    // Teacher: Flexi hours (timetables vary; not flagged late against 08:00/09:00).
+    // Unassigned (blank): falls back to campus default workStartTime.
+    const WBF_MIN_IN_SEC = 7 * 3600 + 30 * 60;      // 07:30:00
+    const WBF_MAX_IN_STR = "09:00:00";               // Latest on-time clock-in
+    const WBF_MIN_OUT_SEC = 16 * 3600 + 30 * 60;     // 16:30:00
+    const WBF_REQ_HOURS = 9.0;                       // 9 hours daily
+
+    function categoryPillHtml(cat) {
+      if (cat === "Executives") return '<span class="pill indigo">Executives</span>';
+      if (cat === "Teacher") return '<span class="pill blue">Teacher</span>';
+      if (cat === "AKP") return '<span class="pill teal">AKP</span>';
+      return '<span class="pill gray">Unassigned</span>';
+    }
+
+    function categoryScheduleDesc(cat) {
+      if (cat === "Executives" || cat === "AKP") return "Flexi WBF (In 07:30–09:00 • Out 16:30–18:00 • 9h/day)";
+      if (cat === "Teacher") return "Flexi Hours (Teacher Timetable)";
+      return "Default Start: " + workStartTime;
+    }
+
+    function matchesCategoryFilter(empCat, filterVal) {
+      if (!filterVal) return true;
+      if (filterVal === "UNASSIGNED") return !empCat;
+      return empCat === filterVal;
+    }
+
+    function evaluateCategoryPunchStatus(category, firstIn, lastOut) {
+      if (!firstIn) return { status: "Absent", isLate: false, isShort: false, hoursNum: 0 };
+      const s1 = parseTimeToSeconds(firstIn);
+      const s2 = lastOut ? parseTimeToSeconds(lastOut) : null;
+      const actualHours = (s1 !== null && s2 !== null && s2 >= s1) ? (s2 - s1) / 3600 : 0;
+
+      if (category === "Executives" || category === "AKP") {
+        const isLate = firstIn > WBF_MAX_IN_STR;
+        let isShort = false;
+        if (s1 !== null && s2 !== null && s2 >= s1) {
+          const effStart = Math.max(s1, WBF_MIN_IN_SEC);
+          const effHours = (s2 - effStart) / 3600;
+          if (effHours < WBF_REQ_HOURS - 0.001 || s2 < WBF_MIN_OUT_SEC) {
+            isShort = true;
+          }
+        }
+        const status = isLate ? "Late" : (isShort ? "Short Hours" : "On Time");
+        return { status, isLate, isShort, hoursNum: actualHours };
+      }
+
+      if (category === "Teacher") {
+        return { status: "On Time", isLate: false, isShort: false, hoursNum: actualHours };
+      }
+
+      // Unassigned fallback
+      const isLate = firstIn > workStartTime;
+      return { status: isLate ? "Late" : "On Time", isLate, isShort: false, hoursNum: actualHours };
+    }
+
     // ================= TAB 1: DAILY SUMMARY =================
     function computeDailyRows() {
       const byEmp = new Map();
@@ -1902,7 +2020,7 @@
 
       const activeEmployees = employees.filter(e => String(e.status || "").toLowerCase() === "active");
       const rows = [];
-      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0, leaveCount = 0, mcCount = 0;
+      let presentCount = 0, onTimeCount = 0, lateCount = 0, shortCount = 0, absentCount = 0, leaveCount = 0, mcCount = 0;
 
       for (const emp of activeEmployees) {
         const punches = (byEmp.get(emp.id) || []).slice().sort((a, b) => a.time.localeCompare(b.time));
@@ -1910,30 +2028,24 @@
         const outPunches = punches.filter(p => p.action === "OUT");
         const approvedLeave = getApprovedLeaveForEmpOnDate(emp.id, selectedDate);
         const approvedIsMc = approvedLeave ? isMcLeave(approvedLeave.leaveType) : false;
+        const cat = emp.category || "";
 
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
 
-        let totalHours = "";
-        if (firstIn && lastOut) {
-          const s1 = parseTimeToSeconds(firstIn);
-          const s2 = parseTimeToSeconds(lastOut);
-          if (s1 !== null && s2 !== null && s2 >= s1) {
-            totalHours = ((s2 - s1) / 3600).toFixed(2) + " h";
-          }
-        }
+        const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut);
+        const totalHours = (firstIn && lastOut && evalRes.hoursNum > 0) ? evalRes.hoursNum.toFixed(2) + " h" : "";
 
         let status = holiday ? "Holiday" : (approvedLeave ? (approvedIsMc ? "MC" : "Leave") : "Absent");
         if (firstIn) {
           presentCount++;
           if (holiday) {
             status = "Holiday Duty";
-          } else if (firstIn > workStartTime) {
-            status = "Late";
-            lateCount++;
           } else {
-            status = "On Time";
-            onTimeCount++;
+            status = evalRes.status;
+            if (status === "Late") lateCount++;
+            else if (status === "Short Hours") shortCount++;
+            else onTimeCount++;
           }
         } else if (!holiday) {
           if (approvedLeave) {
@@ -1945,17 +2057,18 @@
         }
 
         rows.push({
-          id: emp.id, name: emp.name, department: emp.department || "-",
+          id: emp.id, name: emp.name, department: emp.department || "-", category: cat,
           firstIn, lastOut, totalHours, status, punchCount: punches.length, punches,
           leave: approvedLeave
         });
       }
 
       el.kpiActive.textContent = activeEmployees.length;
-      el.kpiWorkStart.textContent = "Work Start: " + workStartTime;
+      el.kpiWorkStart.textContent = "Exec/AKP: 07:30–09:00 (9h) • Teacher: Flexi";
       el.kpiPresent.textContent = presentCount;
       el.kpiOnTime.textContent = holiday ? (presentCount + " holiday duty") : (onTimeCount + " on time");
-      el.kpiLate.textContent = lateCount;
+      el.kpiLate.textContent = lateCount + shortCount;
+      el.kpiLateSub.textContent = shortCount > 0 ? `${lateCount} late, ${shortCount} short (< 9h)` : "Exec/AKP > 09:00 or < 9h";
       el.kpiAbsent.textContent = absentCount;
       if (holiday) {
         el.kpiAbsentSub.textContent = "Public holiday: " + holiday.name;
@@ -1974,23 +2087,26 @@
 
     function renderDailyTable() {
       const dept = el.dailyDept.value;
+      const cat = el.dailyCat.value;
       const st = el.dailyStatus.value;
       const q = el.dailySearch.value.trim().toLowerCase();
 
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
+        if (!matchesCategoryFilter(r.category, cat)) return false;
         if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "Leave" || r.status === "MC")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
-        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q) || (r.category || "").toLowerCase().includes(q))) return false;
         return true;
       });
 
       const dailyHol = getHolidayForDate(el.dailyDate.value);
+      const catLabel = cat ? (cat === "UNASSIGNED" ? " • Category: Unassigned" : ` • Category: ${cat}`) : "";
       el.dailyCountInfo.textContent = `Showing ${filtered.length} of ${currentDailyRows.length} active staff (${el.dailyDate.value}${dailyHol ? " — " + dailyHol.name : ""})`;
-      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dailyHol ? " • Public Holiday (" + dailyHol.scope + "): " + dailyHol.name : ""}${dept ? " • Department: " + dept : ""} • Work Start: ${workStartTime}`;
+      el.printMeta.textContent = `Daily Attendance Report — Date: ${el.dailyDate.value}${dailyHol ? " • Public Holiday (" + dailyHol.scope + "): " + dailyHol.name : ""}${dept ? " • Department: " + dept : ""}${catLabel} • Exec/AKP: 07:30–09:00 (9h) | Teacher: Flexi`;
 
       if (filtered.length === 0) {
-        el.dailyTbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        el.dailyTbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
         return;
       }
 
@@ -1998,6 +2114,7 @@
         let badgeCls = "red";
         if (r.status === "On Time") badgeCls = "green";
         else if (r.status === "Late") badgeCls = "amber";
+        else if (r.status === "Short Hours") badgeCls = "orange";
         else if (r.status === "Leave") badgeCls = "teal";
         else if (r.status === "MC") badgeCls = "cyan";
         else if (r.status === "Holiday") badgeCls = "purple";
@@ -2008,6 +2125,7 @@
             <td class="mono"><strong>${esc(r.id)}</strong></td>
             <td>${esc(r.name)}</td>
             <td>${esc(r.department)}</td>
+            <td>${categoryPillHtml(r.category)}</td>
             <td class="mono">${esc(r.firstIn || "—")}</td>
             <td class="mono">${esc(r.lastOut || "—")}</td>
             <td class="mono">${esc(r.totalHours || "—")}</td>
@@ -2037,7 +2155,7 @@
     function openEmployeeModal(row) {
       activeDetailEmpId = row.id;
       el.modalTitle.textContent = `${row.name} (${row.id})`;
-      el.modalSub.textContent = `${row.department} • Date: ${el.dailyDate.value} • Status: ${row.status}`;
+      el.modalSub.textContent = `${row.department} • ${row.category || "Unassigned"} (${categoryScheduleDesc(row.category)}) • Date: ${el.dailyDate.value} • Status: ${row.status}`;
       if (row.punches.length === 0) {
         if (row.leave) {
           el.modalTbody.innerHTML = `<tr><td colspan="7" style="padding:16px;color:#5eead4;"><strong>Approved Leave:</strong> ${esc(row.leave.leaveType)} (${esc(row.leave.startDate)} to ${esc(row.leave.endDate)})<br/><span style="color:#cbd5e1;font-size:0.84rem;">Reason: ${esc(row.leave.reason)}${row.leave.hrRemarks ? " • HR Remarks: " + esc(row.leave.hrRemarks) : ""}</span></td></tr>`;
@@ -2152,26 +2270,27 @@
       return map;
     }
 
-    function summarizeDayPunches(punches) {
+    function summarizeDayPunches(punches, category = "") {
       const sorted = punches.slice().sort((a, b) => a.time.localeCompare(b.time));
       const inP = sorted.filter(p => p.action === "IN");
       const outP = sorted.filter(p => p.action === "OUT");
       const firstIn = inP.length > 0 ? inP[0].time : (sorted.length > 0 ? sorted[0].time : "");
       const lastOut = outP.length > 0 ? outP[outP.length - 1].time : "";
-      let hoursNum = 0;
-      if (firstIn && lastOut) {
-        const s1 = parseTimeToSeconds(firstIn);
-        const s2 = parseTimeToSeconds(lastOut);
-        if (s1 !== null && s2 !== null && s2 >= s1) hoursNum = (s2 - s1) / 3600;
-      }
-      const isLate = firstIn && firstIn > workStartTime;
+      const evalRes = evaluateCategoryPunchStatus(category, firstIn, lastOut);
       const stationSet = Array.from(new Set(sorted.map(p => {
         const tag = p.source === "MOBILE_GPS" ? "Mobile"
           : (p.source === "HR_MANUAL" ? "HR Manual"
           : (p.source === "HR_EDITED" ? "HR Edited" : "Kiosk"));
         return `${p.stationName} (${tag})`;
       })));
-      return { firstIn, lastOut, hoursNum, isLate, stationsText: stationSet.join(", ") };
+      return {
+        firstIn, lastOut,
+        hoursNum: evalRes.hoursNum,
+        isLate: evalRes.isLate,
+        isShort: evalRes.isShort,
+        evalStatus: evalRes.status,
+        stationsText: stationSet.join(", ")
+      };
     }
 
     function renderMonthlyReport() {
@@ -2185,29 +2304,42 @@
 
     function renderMonthlyDepartmentView(meta, byEmpDate) {
       const dept = el.monthlyDept.value;
+      const cat = el.monthlyCat.value;
       const q = el.monthlySearch.value.trim().toLowerCase();
       const workDays = Math.max(1, Number(el.monthlyWorkDays.value) || meta.defaultWorkDays);
 
       const staffList = employees
         .filter(e => String(e.status || "").toLowerCase() === "active")
         .filter(e => !dept || e.department === dept)
-        .filter(e => !q || e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || (e.department || "").toLowerCase().includes(q))
+        .filter(e => matchesCategoryFilter(e.category || "", cat))
+        .filter(e => !q || e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || (e.department || "").toLowerCase().includes(q) || (e.category || "").toLowerCase().includes(q))
         .slice()
         .sort((a, b) => (a.department || "").localeCompare(b.department || "") || a.name.localeCompare(b.name));
 
-      let sumPresent = 0, sumOnTime = 0, sumLate = 0, sumRate = 0;
+      let sumPresent = 0, sumOnTime = 0, sumLate = 0, sumShort = 0, sumRate = 0;
       const rows = [];
 
       for (const emp of staffList) {
         const dMap = byEmpDate.get(emp.id) || new Map();
-        let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysLeave = 0, daysMc = 0, totalHours = 0;
+        const empCat = emp.category || "";
+        let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysShort = 0, daysLeave = 0, daysMc = 0, totalHours = 0;
 
-        for (const [, punches] of dMap.entries()) {
-          const day = summarizeDayPunches(punches);
+        for (const [dateStr, punches] of dMap.entries()) {
+          const day = summarizeDayPunches(punches, empCat);
           if (day.firstIn) {
             daysPresent++;
-            if (day.isLate) daysLate++;
-            else daysOnTime++;
+            const dp = dateStr.split("-").map(Number);
+            const dow = new Date(dp[0], dp[1] - 1, dp[2]).getDay();
+            const isWkndOrHol = (dow === 0 || dow === 6 || holidayMap.has(dateStr));
+            if (isWkndOrHol) {
+              daysOnTime++;
+            } else if (day.isLate) {
+              daysLate++;
+            } else if (day.isShort) {
+              daysShort++;
+            } else {
+              daysOnTime++;
+            }
             totalHours += day.hoursNum;
           }
         }
@@ -2232,11 +2364,12 @@
         sumPresent += daysPresent;
         sumOnTime += daysOnTime;
         sumLate += daysLate;
+        sumShort += daysShort;
         sumRate += rate;
 
         rows.push({
-          id: emp.id, name: emp.name, department: emp.department || "-",
-          daysPresent, daysOnTime, daysLate, daysLeave, daysMc, daysAbsent,
+          id: emp.id, name: emp.name, department: emp.department || "-", category: empCat,
+          daysPresent, daysOnTime, daysLate, daysShort, daysLeave, daysMc, daysAbsent,
           totalHours: totalHours > 0 ? totalHours.toFixed(2) + " h" : "0.00 h",
           rate
         });
@@ -2244,27 +2377,28 @@
 
       currentMonthlySummaryRows = rows;
       const avgRate = rows.length > 0 ? Math.round(sumRate / rows.length) : 0;
+      const catScopeLabel = cat ? (cat === "UNASSIGNED" ? "Unassigned" : cat) : "All Categories";
 
       el.mkpi1Label.textContent = "Staff Included";
       el.mkpi1Val.textContent = rows.length;
-      el.mkpi1Sub.textContent = dept || "All Departments";
+      el.mkpi1Sub.textContent = `${dept || "All Depts"} • ${catScopeLabel}`;
       el.mkpi2Label.textContent = "Total Days Present";
       el.mkpi2Val.textContent = sumPresent;
       el.mkpi2Sub.textContent = `${sumOnTime} on time`;
-      el.mkpi3Label.textContent = "Total Late Days";
-      el.mkpi3Val.textContent = sumLate;
-      el.mkpi3Sub.textContent = `Work start: ${workStartTime}`;
+      el.mkpi3Label.textContent = "Late / Short Hrs";
+      el.mkpi3Val.textContent = sumLate + sumShort;
+      el.mkpi3Sub.textContent = sumShort > 0 ? `${sumLate} late, ${sumShort} short (< 9h)` : "Exec/AKP > 09:00 or < 9h";
       const holNote = meta.weekdayHolidays > 0 ? ` (excl. ${meta.weekdayHolidays} public holiday${meta.weekdayHolidays === 1 ? "" : "s"})` : "";
       el.mkpi4Label.textContent = "Avg Attendance Rate";
       el.mkpi4Val.textContent = avgRate + "%";
       el.mkpi4Sub.textContent = `Out of ${workDays} working days${holNote}`;
 
-      el.monthlyPrintMeta.textContent = `Monthly Attendance Summary (${meta.label}) • Department: ${dept || "All Departments"} • Working Days: ${workDays}${holNote} • Work Start: ${workStartTime}`;
-      el.monthlyCountInfo.textContent = `Monthly Summary — ${meta.label} • ${dept || "All Departments"} (${rows.length} staff, ${workDays} working days${holNote})`;
+      el.monthlyPrintMeta.textContent = `Monthly Attendance Summary (${meta.label}) • Dept: ${dept || "All Departments"} • Category: ${catScopeLabel} • Working Days: ${workDays}${holNote}`;
+      el.monthlyCountInfo.textContent = `Monthly Summary — ${meta.label} • ${dept || "All Departments"} • ${catScopeLabel} (${rows.length} staff, ${workDays} working days${holNote})`;
       el.monthlyHint.textContent = "Tip: Click any employee row to open & print their individual day-by-day monthly timesheet.";
 
       if (rows.length === 0) {
-        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
         return;
       }
 
@@ -2275,9 +2409,11 @@
             <td class="mono"><strong>${esc(r.id)}</strong></td>
             <td>${esc(r.name)}</td>
             <td>${esc(r.department)}</td>
+            <td>${categoryPillHtml(r.category)}</td>
             <td class="mono"><strong>${r.daysPresent}</strong></td>
             <td class="mono">${r.daysOnTime}</td>
             <td class="mono">${r.daysLate}</td>
+            <td class="mono" style="color:${r.daysShort > 0 ? "#fdba74" : "inherit"};">${r.daysShort}</td>
             <td class="mono" style="color:${r.daysLeave > 0 ? "#5eead4" : "inherit"};">${r.daysLeave}</td>
             <td class="mono" style="color:${r.daysMc > 0 ? "#7dd3fc" : "inherit"};">${r.daysMc}</td>
             <td class="mono">${r.daysAbsent}</td>
@@ -2307,7 +2443,8 @@
       }
 
       const dMap = byEmpDate.get(emp.id) || new Map();
-      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysLeave = 0, daysMc = 0, daysAbsent = 0, totalHours = 0;
+      const empCat = emp.category || "";
+      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysShort = 0, daysLeave = 0, daysMc = 0, daysAbsent = 0, totalHours = 0;
       const rows = [];
 
       let monthHolidayCount = 0;
@@ -2323,13 +2460,14 @@
         const punches = dMap.get(dateStr) || [];
 
         if (punches.length > 0) {
-          const day = summarizeDayPunches(punches);
+          const day = summarizeDayPunches(punches, empCat);
           daysPresent++;
           totalHours += day.hoursNum;
-          let status = day.isLate ? "Late" : "On Time";
+          let status = day.evalStatus;
           if (holiday) status = "Holiday Duty";
           else if (isWeekend) status = "Weekend Duty";
           else if (day.isLate) daysLate++;
+          else if (day.isShort) daysShort++;
           else daysOnTime++;
 
           const stText = holiday
@@ -2382,18 +2520,21 @@
 
       currentMonthlyEmpRows = rows;
 
+      const schedDesc = categoryScheduleDesc(empCat);
       el.empBannerName.textContent = `${emp.name} (${emp.id})`;
-      el.empBannerDetails.textContent = `Department: ${emp.department || "General"} • Month: ${meta.label} • Work Start: ${workStartTime}`;
+      el.empBannerDetails.textContent = `Department: ${emp.department || "General"} • Category: ${empCat || "Unassigned"} • ${schedDesc} • Month: ${meta.label}`;
 
       el.mkpi1Label.textContent = "Days Present";
       el.mkpi1Val.textContent = daysPresent;
       el.mkpi1Sub.textContent = `${daysOnTime} on time`;
       el.mkpi2Label.textContent = "Total Hours";
       el.mkpi2Val.textContent = totalHours.toFixed(1) + "h";
-      el.mkpi2Sub.textContent = "Clock-in to clock-out";
-      el.mkpi3Label.textContent = "Late Days";
-      el.mkpi3Val.textContent = daysLate;
-      el.mkpi3Sub.textContent = `After ${workStartTime}`;
+      el.mkpi2Sub.textContent = (empCat === "Executives" || empCat === "AKP") ? "Target: 9.0h / weekday" : "Clock-in to clock-out";
+      el.mkpi3Label.textContent = (empCat === "Executives" || empCat === "AKP") ? "Late / Short Hrs" : "Late Days";
+      el.mkpi3Val.textContent = daysLate + daysShort;
+      el.mkpi3Sub.textContent = (empCat === "Executives" || empCat === "AKP")
+        ? `${daysLate} late (>09:00), ${daysShort} short (<9h)`
+        : (empCat === "Teacher" ? "Flexi teacher schedule" : `After ${workStartTime}`);
       el.mkpi4Label.textContent = "Absent Weekdays";
       el.mkpi4Val.textContent = daysAbsent;
       const subParts = [];
@@ -2402,7 +2543,7 @@
       if (monthHolidayCount > 0) subParts.push(`${monthHolidayCount} holiday${monthHolidayCount === 1 ? "" : "s"}`);
       el.mkpi4Sub.textContent = subParts.length > 0 ? `Excl. ${subParts.join(", ")}` : "Excl. weekends, leave, MC & holidays";
 
-      el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • Dept: ${emp.department || "General"} • Work Start: ${workStartTime}`;
+      el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • ${emp.department || "General"} • ${empCat || "Unassigned"} (${schedDesc})`;
       el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
       el.monthlyHint.textContent = "Use Print / Save PDF for official filing and signatures.";
 
@@ -2410,6 +2551,7 @@
         let cls = "gray";
         if (r.status === "On Time") cls = "green";
         else if (r.status === "Late") cls = "amber";
+        else if (r.status === "Short Hours") cls = "orange";
         else if (r.status === "Absent") cls = "red";
         else if (r.status === "Leave") cls = "teal";
         else if (r.status === "MC") cls = "cyan";
@@ -2508,6 +2650,7 @@
     function renderStaffTable() {
       const enrollF = el.staffEnrollFilter.value;
       const dept = el.staffDeptFilter.value;
+      const cat = el.staffCatFilter.value;
       const q = el.staffSearch.value.trim().toLowerCase();
 
       const totalEnrolled = employees.filter(e => e.enrolledCount > 0).length;
@@ -2515,14 +2658,15 @@
         if (enrollF === "enrolled" && e.enrolledCount === 0) return false;
         if (enrollF === "not_enrolled" && e.enrolledCount > 0) return false;
         if (dept && e.department !== dept) return false;
-        if (q && !(e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || e.department.toLowerCase().includes(q))) return false;
+        if (!matchesCategoryFilter(e.category || "", cat)) return false;
+        if (q && !(e.id.toLowerCase().includes(q) || e.name.toLowerCase().includes(q) || e.department.toLowerCase().includes(q) || (e.category || "").toLowerCase().includes(q))) return false;
         return true;
       });
 
       el.staffSummaryInfo.textContent = `Showing ${filtered.length} of ${employees.length} staff • ${totalEnrolled} enrolled, ${employees.length - totalEnrolled} pending face enrollment`;
 
       if (filtered.length === 0) {
-        el.staffTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:22px;">No matching staff found.</td></tr>';
+        el.staffTbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:22px;">No matching staff found.</td></tr>';
         return;
       }
 
@@ -2533,6 +2677,7 @@
             <td class="mono"><strong>${esc(e.id)}</strong></td>
             <td>${esc(e.name)}</td>
             <td>${esc(e.department || "-")}</td>
+            <td>${categoryPillHtml(e.category || "")}</td>
             <td><span class="pill ${isActive ? "green" : "gray"}">${esc(e.status || "Unknown")}</span></td>
             <td>
               <span class="pill ${e.enrolledCount > 0 ? "green" : "amber"}">
@@ -2569,6 +2714,7 @@
       el.addEmpId.value = "";
       el.addFullName.value = "";
       el.addDept.value = "";
+      el.addCategory.value = "Teacher";
       el.addStatus.value = "Active";
       el.addPin.value = generateRandomPin();
       setBoxStatus(el.addStaffStatus, "");
@@ -2584,11 +2730,13 @@
       const employeeId = el.addEmpId.value.trim();
       const fullName = el.addFullName.value.trim();
       const department = el.addDept.value.trim();
+      const category = el.addCategory.value;
       const status = el.addStatus.value;
       const pin = el.addPin.value.trim();
 
       if (!employeeId) { setBoxStatus(el.addStaffStatus, "Employee ID is required.", "err"); return; }
       if (!fullName) { setBoxStatus(el.addStaffStatus, "Full Name is required.", "err"); return; }
+      if (!category) { setBoxStatus(el.addStaffStatus, "Please select a Staff Category.", "err"); return; }
       if (!pin || pin.length < 4) { setBoxStatus(el.addStaffStatus, "Personal PIN must be at least 4 characters.", "err"); return; }
 
       el.saveAddStaffBtn.disabled = true;
@@ -2598,7 +2746,7 @@
       try {
         const json = await postAdminAction({
           type: "admin_add_staff",
-          employeeId, fullName, department, status, pin
+          employeeId, fullName, department, category, status, pin
         });
         if (!json.ok) {
           setBoxStatus(el.addStaffStatus, json.error || "Failed to add staff", "err");
@@ -2627,6 +2775,7 @@
       el.editEmpId.value = emp.id;
       el.editFullName.value = emp.name;
       el.editDept.value = emp.department || "";
+      el.editCategory.value = emp.category || "";
       el.editStatus.value = String(emp.status || "").toLowerCase() === "inactive" ? "Inactive" : "Active";
       el.editPin.value = "";
       setBoxStatus(el.editStaffStatus, "");
@@ -2653,10 +2802,12 @@
       const employeeId = el.editEmpId.value.trim();
       const fullName = el.editFullName.value.trim();
       const department = el.editDept.value.trim();
+      const category = el.editCategory.value;
       const status = el.editStatus.value;
       const pin = el.editPin.value.trim();
 
       if (!fullName) { setBoxStatus(el.editStaffStatus, "Full Name cannot be empty.", "err"); return; }
+      if (!category) { setBoxStatus(el.editStaffStatus, "Please select a Staff Category.", "err"); return; }
       if (pin && pin.length < 4) { setBoxStatus(el.editStaffStatus, "New PIN must be at least 4 characters (or leave blank).", "err"); return; }
 
       el.saveEditStaffBtn.disabled = true;
@@ -2665,7 +2816,7 @@
       try {
         const json = await postAdminAction({
           type: "admin_edit_staff",
-          employeeId, fullName, department, status, pin
+          employeeId, fullName, department, category, status, pin
         });
         if (!json.ok) {
           setBoxStatus(el.editStaffStatus, json.error || "Failed to update staff", "err");
@@ -3526,6 +3677,10 @@
       if (monthlyMode === "employee") populateMonthlyEmployeeSelect();
       renderMonthlyReport();
     });
+    el.monthlyCat.addEventListener("change", () => {
+      if (monthlyMode === "employee") populateMonthlyEmployeeSelect();
+      renderMonthlyReport();
+    });
     el.monthlyEmpSelect.addEventListener("change", renderMonthlyReport);
     el.monthlySearch.addEventListener("input", renderMonthlyReport);
     el.monthlyWorkDays.addEventListener("input", renderMonthlyReport);
@@ -3583,8 +3738,8 @@
         const deptSlug = (el.monthlyDept.value || "All_Departments").replace(/[^a-zA-Z0-9_-]+/g, "_");
         downloadCSV(
           `KVKU_Monthly_Summary_${ym}_${deptSlug}.csv`,
-          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "Leave", "MC", "Absent", "Total_Hours", "Attendance_Pct"],
-          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysLeave, r.daysMc, r.daysAbsent, r.totalHours, r.rate + "%"])
+          ["Month", "Employee_ID", "Full_Name", "Department", "Category", "Days_Present", "On_Time", "Late", "Short_Hours", "Leave", "MC", "Absent", "Total_Hours", "Attendance_Pct"],
+          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.category || "Unassigned", r.daysPresent, r.daysOnTime, r.daysLate, r.daysShort, r.daysLeave, r.daysMc, r.daysAbsent, r.totalHours, r.rate + "%"])
         );
       } else {
         const empId = el.monthlyEmpSelect.value || "employee";
@@ -3592,8 +3747,8 @@
         const empSlug = ((emp ? emp.name : empId)).replace(/[\\/:*?"<>|]+/g, "").trim();
         downloadCSV(
           `${empSlug} - ${ym} Attendance.csv`,
-          ["Date", "Day", "Employee_ID", "Full_Name", "Department", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Station_Source"],
-          currentMonthlyEmpRows.map(r => [r.date, r.dayName, emp ? emp.id : empId, emp ? emp.name : "", emp ? emp.department : "", r.firstIn, r.lastOut, r.totalHours, r.status, r.stations])
+          ["Date", "Day", "Employee_ID", "Full_Name", "Department", "Category", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Station_Source"],
+          currentMonthlyEmpRows.map(r => [r.date, r.dayName, emp ? emp.id : empId, emp ? emp.name : "", emp ? emp.department : "", emp ? (emp.category || "Unassigned") : "", r.firstIn, r.lastOut, r.totalHours, r.status, r.stations])
         );
       }
     });
@@ -3627,6 +3782,7 @@
 
     el.dailyDate.addEventListener("change", () => loadDailyData(el.dailyDate.value));
     el.dailyDept.addEventListener("change", renderDailyTable);
+    el.dailyCat.addEventListener("change", renderDailyTable);
     el.dailyStatus.addEventListener("change", renderDailyTable);
     el.dailySearch.addEventListener("input", renderDailyTable);
 
@@ -3637,6 +3793,7 @@
 
     el.staffEnrollFilter.addEventListener("change", renderStaffTable);
     el.staffDeptFilter.addEventListener("change", renderStaffTable);
+    el.staffCatFilter.addEventListener("change", renderStaffTable);
     el.staffSearch.addEventListener("input", renderStaffTable);
 
     // Staff CRUD modal listeners
@@ -3667,19 +3824,21 @@
 
     el.exportDailyBtn.addEventListener("click", () => {
       const dept = el.dailyDept.value;
+      const cat = el.dailyCat.value;
       const st = el.dailyStatus.value;
       const q = el.dailySearch.value.trim().toLowerCase();
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
+        if (!matchesCategoryFilter(r.category, cat)) return false;
         if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "Leave" || r.status === "MC")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
-        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q) || (r.category || "").toLowerCase().includes(q))) return false;
         return true;
       });
       downloadCSV(
         `KVKU_Daily_Attendance_${el.dailyDate.value}.csv`,
-        ["Date", "Employee_ID", "Full_Name", "Department", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Punch_Count"],
-        filtered.map(r => [el.dailyDate.value, r.id, r.name, r.department, r.firstIn, r.lastOut, r.totalHours, r.status, r.punchCount])
+        ["Date", "Employee_ID", "Full_Name", "Department", "Category", "First_Clock_In", "Last_Clock_Out", "Total_Hours", "Status", "Punch_Count"],
+        filtered.map(r => [el.dailyDate.value, r.id, r.name, r.department, r.category || "Unassigned", r.firstIn, r.lastOut, r.totalHours, r.status, r.punchCount])
       );
     });
 

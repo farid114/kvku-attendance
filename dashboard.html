@@ -243,9 +243,9 @@
         </div>
 
         <div class="kpi k-amber" data-jump="late">
-          <span class="label">Late Arrivals</span>
+          <span class="label">Late / Short Hrs</span>
           <span class="val" id="kpiLate">0</span>
-          <span class="sub">Click to view list</span>
+          <span class="sub" id="kpiLateSub">Click to view list</span>
         </div>
 
         <div class="kpi k-red" data-jump="absent">
@@ -278,6 +278,7 @@
           <button class="ftab" data-filter="onsite" type="button">Currently On-Site</button>
           <button class="ftab" data-filter="ontime" type="button">On Time</button>
           <button class="ftab" data-filter="late" type="button">Late</button>
+          <button class="ftab" data-filter="short" type="button">Short Hours</button>
           <button class="ftab" data-filter="onleave" type="button">Leave</button>
           <button class="ftab" data-filter="mc" type="button">MC</button>
           <button class="ftab" data-filter="outstation" type="button">Outstation</button>
@@ -286,6 +287,13 @@
 
         <div class="table-tools">
           <select id="deptFilter"><option value="">All Departments</option></select>
+          <select id="catFilter">
+            <option value="">All Categories</option>
+            <option value="Executives">Executives</option>
+            <option value="Teacher">Teacher</option>
+            <option value="AKP">AKP</option>
+            <option value="UNASSIGNED">Unassigned</option>
+          </select>
           <input id="staffSearch" type="text" placeholder="Search staff by name or ID..." />
         </div>
 
@@ -296,6 +304,7 @@
                 <th>Employee ID</th>
                 <th>Full Name</th>
                 <th>Department</th>
+                <th>Category</th>
                 <th>Presence</th>
                 <th>Status</th>
                 <th>First In</th>
@@ -304,7 +313,7 @@
               </tr>
             </thead>
             <tbody id="staffTbody">
-              <tr><td colspan="8" class="empty">Loading staff status...</td></tr>
+              <tr><td colspan="9" class="empty">Loading staff status...</td></tr>
             </tbody>
           </table>
         </div>
@@ -352,6 +361,7 @@
       kpiOnTime: document.getElementById("kpiOnTime"),
       kpiOnTimePct: document.getElementById("kpiOnTimePct"),
       kpiLate: document.getElementById("kpiLate"),
+      kpiLateSub: document.getElementById("kpiLateSub"),
       kpiAbsent: document.getElementById("kpiAbsent"),
       kpiAbsentLabel: document.getElementById("kpiAbsentLabel"),
       kpiAbsentSub: document.getElementById("kpiAbsentSub"),
@@ -360,6 +370,7 @@
 
       staffSection: document.getElementById("staffSection"),
       deptFilter: document.getElementById("deptFilter"),
+      catFilter: document.getElementById("catFilter"),
       staffSearch: document.getElementById("staffSearch"),
       tableCountInfo: document.getElementById("tableCountInfo"),
       staffTbody: document.getElementById("staffTbody")
@@ -463,6 +474,51 @@
       return s || "Leave";
     }
 
+    const WBF_MIN_IN_SEC = 7 * 3600 + 30 * 60;      // 07:30:00
+    const WBF_MAX_IN_STR = "09:00:00";               // Latest on-time clock-in
+    const WBF_MIN_OUT_SEC = 16 * 3600 + 30 * 60;     // 16:30:00
+    const WBF_REQ_HOURS = 9.0;                       // 9 hours daily
+
+    function parseTimeToSeconds(hms) {
+      const parts = String(hms || "").split(":").map(Number);
+      if (parts.length < 2 || parts.some(isNaN)) return null;
+      return parts[0] * 3600 + parts[1] * 60 + (parts[2] || 0);
+    }
+
+    function categoryPillHtml(cat) {
+      if (cat === "Executives") return '<span class="pill indigo">Executives</span>';
+      if (cat === "Teacher") return '<span class="pill blue">Teacher</span>';
+      if (cat === "AKP") return '<span class="pill teal">AKP</span>';
+      return '<span class="pill gray">Unassigned</span>';
+    }
+
+    function evaluateCategoryPunchStatus(category, firstIn, lastOut) {
+      if (!firstIn) return { status: "Absent", isLate: false, isShort: false };
+      const s1 = parseTimeToSeconds(firstIn);
+      const s2 = lastOut ? parseTimeToSeconds(lastOut) : null;
+
+      if (category === "Executives" || category === "AKP") {
+        const isLate = firstIn > WBF_MAX_IN_STR;
+        let isShort = false;
+        if (s1 !== null && s2 !== null && s2 >= s1) {
+          const effStart = Math.max(s1, WBF_MIN_IN_SEC);
+          const effHours = (s2 - effStart) / 3600;
+          if (effHours < WBF_REQ_HOURS - 0.001 || s2 < WBF_MIN_OUT_SEC) {
+            isShort = true;
+          }
+        }
+        const status = isLate ? "Late" : (isShort ? "Short Hours" : "On Time");
+        return { status, isLate, isShort };
+      }
+
+      if (category === "Teacher") {
+        return { status: "On Time", isLate: false, isShort: false };
+      }
+
+      const isLate = firstIn > workStartTime;
+      return { status: isLate ? "Late" : "On Time", isLate, isShort: false };
+    }
+
     function processData() {
       const activeDate = el.viewDate.value || serverToday;
       const holiday = holidayMap.get(activeDate) || null;
@@ -481,12 +537,13 @@
         logsByEmp.get(l.employeeId).push(l);
       }
 
-      let present = 0, onTime = 0, late = 0, absent = 0, onLeave = 0, mcCount = 0, outstation = 0, onSiteNow = 0;
+      let present = 0, onTime = 0, late = 0, shortHrs = 0, absent = 0, onLeave = 0, mcCount = 0, outstation = 0, onSiteNow = 0;
       const deptStats = new Map();
       const rows = [];
 
       for (const emp of activeStaff) {
         const dept = emp.department || "General";
+        const cat = emp.category || "";
         if (!deptStats.has(dept)) deptStats.set(dept, { name: dept, total: 0, onTime: 0, late: 0, onLeave: 0, mc: 0, outstation: 0, absent: 0 });
         const ds = deptStats.get(dept);
         ds.total++;
@@ -511,14 +568,19 @@
             status = "Holiday Duty";
             onTime++;
             ds.onTime++;
-          } else if (firstIn > workStartTime) {
-            status = "Late";
-            late++;
-            ds.late++;
           } else {
-            status = "On Time";
-            onTime++;
-            ds.onTime++;
+            const evalRes = evaluateCategoryPunchStatus(cat, firstIn, lastOut);
+            status = evalRes.status;
+            if (status === "Late") {
+              late++;
+              ds.late++;
+            } else if (status === "Short Hours") {
+              shortHrs++;
+              ds.late++;
+            } else {
+              onTime++;
+              ds.onTime++;
+            }
           }
           if (latest && latest.action === "IN") {
             presence = "On-Site";
@@ -556,6 +618,7 @@
           id: emp.id,
           name: emp.name,
           department: dept,
+          category: cat,
           presence,
           status,
           firstIn,
@@ -575,12 +638,13 @@
       el.kpiRate.textContent = holiday ? "Holiday" : (rate + "%");
       el.kpiRateSub.textContent = holiday ? `${present} on holiday duty` : `${present} of ${total} active staff`;
       el.rateBarFill.style.width = rate + "%";
-      el.kpiWorkStart.textContent = holiday ? holiday.name : ("Work Start: " + workStartTime);
+      el.kpiWorkStart.textContent = holiday ? holiday.name : "Exec/AKP: 07:30–09:00 (9h) • Teacher: Flexi";
       el.kpiPresent.textContent = present;
       el.kpiInBuilding.textContent = `${onSiteNow} currently on-site`;
       el.kpiOnTime.textContent = onTime;
       el.kpiOnTimePct.textContent = holiday ? "Holiday duty staff" : `${onTimePct}% of present`;
-      el.kpiLate.textContent = late;
+      el.kpiLate.textContent = late + shortHrs;
+      el.kpiLateSub.textContent = shortHrs > 0 ? `${late} late, ${shortHrs} short (< 9h)` : "Click to view list";
       el.kpiAbsent.textContent = absent;
       el.kpiAbsentLabel.textContent = holiday ? "Absent (Holiday)" : "Not Clocked In";
       if (holiday) {
@@ -646,25 +710,29 @@
 
     function renderStaffTable() {
       const dept = el.deptFilter.value;
+      const cat = el.catFilter.value;
       const q = el.staffSearch.value.trim().toLowerCase();
 
       const filtered = staffRows.filter(r => {
         if (activeFilter === "onsite" && r.presence !== "On-Site") return false;
         if (activeFilter === "ontime" && r.status !== "On Time") return false;
         if (activeFilter === "late" && r.status !== "Late") return false;
+        if (activeFilter === "short" && r.status !== "Short Hours") return false;
         if (activeFilter === "onleave" && r.status !== "Leave") return false;
         if (activeFilter === "mc" && r.status !== "MC") return false;
         if (activeFilter === "outstation" && r.status !== "Outstation") return false;
         if (activeFilter === "absent" && r.status !== "Absent") return false;
         if (dept && r.department !== dept) return false;
-        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
+        if (cat === "UNASSIGNED" && r.category) return false;
+        if (cat && cat !== "UNASSIGNED" && r.category !== cat) return false;
+        if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q) || (r.category || "").toLowerCase().includes(q))) return false;
         return true;
       });
 
       el.tableCountInfo.textContent = `Showing ${filtered.length} of ${staffRows.length} active staff`;
 
       if (filtered.length === 0) {
-        el.staffTbody.innerHTML = '<tr><td colspan="8" class="empty">No staff match the selected filter.</td></tr>';
+        el.staffTbody.innerHTML = '<tr><td colspan="9" class="empty">No staff match the selected filter.</td></tr>';
         return;
       }
 
@@ -680,6 +748,7 @@
         let stCls = "red";
         if (r.status === "On Time") stCls = "green";
         else if (r.status === "Late") stCls = "amber";
+        else if (r.status === "Short Hours") stCls = "orange";
         else if (r.status === "Leave") stCls = "teal";
         else if (r.status === "MC") stCls = "cyan";
         else if (r.status === "Outstation") stCls = "indigo";
@@ -690,6 +759,7 @@
             <td class="mono"><strong>${esc(r.id)}</strong></td>
             <td>${esc(r.name)}</td>
             <td>${esc(r.department)}</td>
+            <td>${categoryPillHtml(r.category)}</td>
             <td><span class="pill ${presCls}">${esc(r.presence)}</span></td>
             <td><span class="pill ${stCls}">${esc(r.status)}</span></td>
             <td class="mono">${esc(r.firstIn || "—")}</td>
@@ -765,6 +835,7 @@
     });
 
     el.deptFilter.addEventListener("change", renderStaffTable);
+    el.catFilter.addEventListener("change", renderStaffTable);
     el.staffSearch.addEventListener("input", renderStaffTable);
 
     document.addEventListener("visibilitychange", () => {
