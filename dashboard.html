@@ -34,15 +34,11 @@
     .title-bar p { color: var(--muted); font-size: 0.9rem; }
 
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
-    .login-card { max-width: 440px; width: 100%; margin: 12px auto; display: flex; flex-direction: column; gap: 12px; }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
-    input[type="password"], input[type="text"], input[type="date"], select {
+    input[type="text"], input[type="date"], select {
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: #0f172a; color: var(--text); font-size: 0.92rem;
     }
     input[type="date"] { color-scheme: dark; }
-    .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
-    .check-row input { width: auto; accent-color: var(--primary); }
 
     button, a.btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -190,26 +186,8 @@
       <p>Kolej Vokasional Kuching — Real-Time Staff Presence Overview</p>
     </div>
 
-    <!-- Sign-In Card -->
-    <section class="card login-card" id="loginCard">
-      <p style="font-size:0.88rem;color:#94a3b8;">Enter the Admin access key to open the read-only live attendance monitor.</p>
-      <div>
-        <label for="accessKey">Access Key (Admin Secret)</label>
-        <input id="accessKey" type="password" placeholder="Enter access key" autocomplete="current-password" />
-      </div>
-      <label class="check-row">
-        <input id="rememberMe" type="checkbox" checked />
-        <span>Stay signed in on this device</span>
-      </label>
-      <button id="loginBtn" type="button">Open Live Dashboard</button>
-      <div style="text-align:center;">
-        <a href="index.html" style="color:#94a3b8;font-size:0.84rem;">← Back to Home Menu</a>
-      </div>
-      <div class="status hidden" id="loginStatus"></div>
-    </section>
-
-    <!-- Live Dashboard Body -->
-    <div id="dashWrap" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+    <!-- Live Dashboard Body (Direct Open Access — Read-Only) -->
+    <div id="dashWrap" style="display:flex;flex-direction:column;gap:16px;">
       <div class="live-bar">
         <div class="live-left">
           <div class="live-pill" id="livePill">
@@ -233,7 +211,7 @@
           </select>
           <button class="secondary" id="refreshNowBtn" type="button">Refresh</button>
           <button class="secondary" id="fullscreenBtn" type="button">Fullscreen</button>
-          <button class="danger" id="logoutBtn" type="button">Sign Out</button>
+          <a class="btn secondary" href="index.html">Home</a>
         </div>
       </div>
 
@@ -338,7 +316,6 @@
     const SHARED = window.ATTENDANCE_CONFIG || {};
     const SCRIPT_URL = SHARED.SCRIPT_URL || "";
 
-    let authKey = localStorage.getItem("kvku_boss_key") || sessionStorage.getItem("kvku_admin_secret") || "";
     let pollTimer = null;
     let isFetching = false;
     let workStartTime = "08:00:00";
@@ -352,11 +329,6 @@
     let activeFilter = "all";
 
     const el = {
-      loginCard: document.getElementById("loginCard"),
-      accessKey: document.getElementById("accessKey"),
-      rememberMe: document.getElementById("rememberMe"),
-      loginBtn: document.getElementById("loginBtn"),
-      loginStatus: document.getElementById("loginStatus"),
       dashWrap: document.getElementById("dashWrap"),
       dashError: document.getElementById("dashError"),
       dashHolidayBanner: document.getElementById("dashHolidayBanner"),
@@ -370,7 +342,6 @@
       refreshInterval: document.getElementById("refreshInterval"),
       refreshNowBtn: document.getElementById("refreshNowBtn"),
       fullscreenBtn: document.getElementById("fullscreenBtn"),
-      logoutBtn: document.getElementById("logoutBtn"),
 
       kpiRate: document.getElementById("kpiRate"),
       kpiRateSub: document.getElementById("kpiRateSub"),
@@ -410,11 +381,6 @@
     setInterval(updateClock, 1000);
     updateClock();
 
-    function setLoginError(msg) {
-      el.loginStatus.textContent = msg;
-      el.loginStatus.className = "status err";
-    }
-
     function showDashError(msg) {
       if (!msg) { el.dashError.classList.add("hidden"); return; }
       el.dashError.textContent = msg;
@@ -422,8 +388,8 @@
     }
 
     async function fetchReport(dateStr) {
-      let url = SCRIPT_URL + "?action=admin_report&adminKey=" + encodeURIComponent(authKey);
-      if (dateStr) url += "&from=" + encodeURIComponent(dateStr) + "&to=" + encodeURIComponent(dateStr);
+      let url = SCRIPT_URL + "?action=public_dashboard";
+      if (dateStr) url += "&date=" + encodeURIComponent(dateStr);
       const res = await fetch(url, { redirect: "follow" });
       return await res.json();
     }
@@ -735,7 +701,7 @@
     }
 
     async function refreshDashboard(silent = false) {
-      if (isFetching || !authKey) return;
+      if (isFetching) return;
       isFetching = true;
       if (!silent) el.refreshNowBtn.textContent = "Syncing...";
       try {
@@ -764,49 +730,6 @@
       }
     }
 
-    async function signIn(secret, silent = false) {
-      if (!secret) {
-        if (!silent) setLoginError("Please enter the access key.");
-        return;
-      }
-      el.loginBtn.disabled = true;
-      if (!silent) {
-        el.loginStatus.textContent = "Connecting to live attendance feed...";
-        el.loginStatus.className = "status";
-      }
-      try {
-        authKey = secret;
-        const json = await fetchReport("");
-        if (!json.ok) {
-          authKey = "";
-          localStorage.removeItem("kvku_boss_key");
-          if (!silent) setLoginError(json.error || "Invalid access key");
-          el.loginBtn.disabled = false;
-          return;
-        }
-        if (el.rememberMe.checked) localStorage.setItem("kvku_boss_key", secret);
-        else localStorage.removeItem("kvku_boss_key");
-
-        serverToday = json.today;
-        el.viewDate.value = serverToday;
-        workStartTime = json.workStartTime || "08:00:00";
-        employees = json.employees || [];
-        if (Array.isArray(json.holidays)) setHolidays(json.holidays);
-        if (Array.isArray(json.leaves)) leaveRequests = json.leaves;
-        logs = json.logs || [];
-
-        el.loginCard.classList.add("hidden");
-        el.dashWrap.classList.remove("hidden");
-        processData();
-        el.lastSyncText.textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
-        schedulePolling();
-      } catch (err) {
-        authKey = "";
-        if (!silent) setLoginError("Connection error: " + err.message);
-        el.loginBtn.disabled = false;
-      }
-    }
-
     function setFilter(f) {
       activeFilter = f;
       document.querySelectorAll(".ftab").forEach(b => {
@@ -816,23 +739,6 @@
     }
 
     // Event bindings
-    el.loginBtn.addEventListener("click", () => signIn(el.accessKey.value.trim()));
-    el.accessKey.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") signIn(el.accessKey.value.trim());
-    });
-
-    el.logoutBtn.addEventListener("click", () => {
-      clearInterval(pollTimer);
-      authKey = "";
-      localStorage.removeItem("kvku_boss_key");
-      sessionStorage.removeItem("kvku_admin_secret");
-      el.accessKey.value = "";
-      el.loginBtn.disabled = false;
-      el.loginStatus.className = "status hidden";
-      el.dashWrap.classList.add("hidden");
-      el.loginCard.classList.remove("hidden");
-    });
-
     el.refreshNowBtn.addEventListener("click", () => refreshDashboard(false));
     el.refreshInterval.addEventListener("change", schedulePolling);
     el.viewDate.addEventListener("change", () => {
@@ -862,16 +768,13 @@
     el.staffSearch.addEventListener("input", renderStaffTable);
 
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && authKey && Number(el.refreshInterval.value) > 0) {
+      if (document.visibilityState === "visible" && Number(el.refreshInterval.value) > 0) {
         refreshDashboard(true);
       }
     });
 
-    // Auto sign-in if saved on this device
-    if (authKey) {
-      el.accessKey.value = authKey;
-      signIn(authKey, true);
-    }
+    // Load immediately on open without password
+    refreshDashboard(false).then(() => schedulePolling());
   </script>
 </body>
 </html>
