@@ -156,9 +156,11 @@
     .pill.orange { background: rgba(249,115,22,0.2); color: #fdba74; }
     .pill.purple { background: rgba(168,85,247,0.22); color: #d8b4fe; }
     .pill.teal { background: rgba(20,184,166,0.2); color: #5eead4; }
+    .pill.cyan { background: rgba(14,165,233,0.22); color: #7dd3fc; }
     .pill.gray { background: rgba(148,163,184,0.18); color: #cbd5e1; }
     tbody tr.holiday-row { background: rgba(168,85,247,0.09); }
     tbody tr.leave-row { background: rgba(20,184,166,0.09); }
+    tbody tr.mc-row { background: rgba(14,165,233,0.10); }
     .tab-badge {
       display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px;
       background: #f59e0b; color: #0f172a; font-size: 0.7rem; font-weight: 800; vertical-align: middle;
@@ -266,6 +268,7 @@
       tbody tr.weekend-row { background: #f3f4f6 !important; color: #555; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       tbody tr.holiday-row { background: #f3e8ff !important; color: #3b0764; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       tbody tr.leave-row { background: #ccfbf1 !important; color: #134e4a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tbody tr.mc-row { background: #e0f2fe !important; color: #0c4a6e; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .holiday-banner { background: #f3e8ff !important; border: 1px solid #7e22ce; color: #111; padding: 5px 10px; font-size: 0.78rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .holiday-banner strong { color: #000; }
       .mono { font-size: 0.74rem; white-space: nowrap; }
@@ -392,7 +395,8 @@
                 <option value="On Time">On Time</option>
                 <option value="Late">Late</option>
                 <option value="Absent">Absent</option>
-                <option value="On Leave">On Leave</option>
+                <option value="Leave">Leave</option>
+                <option value="MC">MC (Sick Leave)</option>
                 <option value="Holiday">Public Holiday</option>
                 <option value="Holiday Duty">Holiday Duty</option>
               </select>
@@ -525,14 +529,15 @@
                   <th>Days Present</th>
                   <th>On Time</th>
                   <th>Late</th>
-                  <th>On Leave</th>
+                  <th>Leave</th>
+                  <th>MC</th>
                   <th>Absent</th>
                   <th>Total Hours</th>
                   <th>Attendance %</th>
                 </tr>
               </thead>
               <tbody id="monthlyDeptTbody">
-                <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
+                <tr><td colspan="11" style="text-align:center;color:#94a3b8;padding:24px;">Loading monthly summary...</td></tr>
               </tbody>
             </table>
           </div>
@@ -794,7 +799,7 @@
 
           <div class="meta-line">
             <span id="leavesSummaryInfo">Showing 0 leave requests</span>
-            <span class="no-print">Approved leave automatically marks dates as <strong>On Leave</strong> across Daily Summary, Monthly Reports, and Live Dashboard.</span>
+            <span class="no-print">Approved leave automatically marks dates as <strong>Leave</strong> or <strong>MC</strong> across Daily Summary, Monthly Reports, and Live Dashboard.</span>
           </div>
 
           <div class="table-wrap">
@@ -1750,13 +1755,18 @@
       return null;
     }
 
+    function isMcLeave(leaveType) {
+      const t = String(leaveType || "").toLowerCase();
+      return t.includes("sick") || t.includes("(mc)") || t === "mc";
+    }
+
     function shortLeaveLabel(leaveType) {
       const t = String(leaveType || "");
       if (t.includes("Annual")) return "Annual Leave (CRK)";
       if (t.includes("Sick")) return "Sick Leave (MC)";
       if (t.includes("Emergency")) return "Emergency Leave (EL)";
       if (t.includes("Official")) return "Official Duty / Kursus";
-      return t || "On Leave";
+      return t || "Leave";
     }
 
     function getDayName(dateStr) {
@@ -1892,13 +1902,14 @@
 
       const activeEmployees = employees.filter(e => String(e.status || "").toLowerCase() === "active");
       const rows = [];
-      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0, onLeaveCount = 0;
+      let presentCount = 0, onTimeCount = 0, lateCount = 0, absentCount = 0, leaveCount = 0, mcCount = 0;
 
       for (const emp of activeEmployees) {
         const punches = (byEmp.get(emp.id) || []).slice().sort((a, b) => a.time.localeCompare(b.time));
         const inPunches = punches.filter(p => p.action === "IN");
         const outPunches = punches.filter(p => p.action === "OUT");
         const approvedLeave = getApprovedLeaveForEmpOnDate(emp.id, selectedDate);
+        const approvedIsMc = approvedLeave ? isMcLeave(approvedLeave.leaveType) : false;
 
         const firstIn = inPunches.length > 0 ? inPunches[0].time : (punches.length > 0 ? punches[0].time : "");
         const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1].time : "";
@@ -1912,7 +1923,7 @@
           }
         }
 
-        let status = holiday ? "Holiday" : (approvedLeave ? "On Leave" : "Absent");
+        let status = holiday ? "Holiday" : (approvedLeave ? (approvedIsMc ? "MC" : "Leave") : "Absent");
         if (firstIn) {
           presentCount++;
           if (holiday) {
@@ -1925,8 +1936,12 @@
             onTimeCount++;
           }
         } else if (!holiday) {
-          if (approvedLeave) onLeaveCount++;
-          else absentCount++;
+          if (approvedLeave) {
+            if (approvedIsMc) mcCount++;
+            else leaveCount++;
+          } else {
+            absentCount++;
+          }
         }
 
         rows.push({
@@ -1944,8 +1959,11 @@
       el.kpiAbsent.textContent = absentCount;
       if (holiday) {
         el.kpiAbsentSub.textContent = "Public holiday: " + holiday.name;
-      } else if (onLeaveCount > 0) {
-        el.kpiAbsentSub.textContent = `${onLeaveCount} on approved leave`;
+      } else if (leaveCount > 0 || mcCount > 0) {
+        const parts = [];
+        if (leaveCount > 0) parts.push(`${leaveCount} leave`);
+        if (mcCount > 0) parts.push(`${mcCount} MC`);
+        el.kpiAbsentSub.textContent = parts.join(", ");
       } else {
         el.kpiAbsentSub.textContent = "No clock-in recorded";
       }
@@ -1961,7 +1979,7 @@
 
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
-        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "On Leave")) return false;
+        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "Leave" || r.status === "MC")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
         return true;
@@ -1980,10 +1998,11 @@
         let badgeCls = "red";
         if (r.status === "On Time") badgeCls = "green";
         else if (r.status === "Late") badgeCls = "amber";
-        else if (r.status === "On Leave") badgeCls = "teal";
+        else if (r.status === "Leave") badgeCls = "teal";
+        else if (r.status === "MC") badgeCls = "cyan";
         else if (r.status === "Holiday") badgeCls = "purple";
         else if (r.status === "Holiday Duty") badgeCls = "blue";
-        const statusText = (r.status === "On Leave" && r.leave) ? `On Leave — ${shortLeaveLabel(r.leave.leaveType)}` : r.status;
+        const statusText = r.status;
         return `
           <tr class="clickable" data-emp="${esc(r.id)}">
             <td class="mono"><strong>${esc(r.id)}</strong></td>
@@ -2181,7 +2200,7 @@
 
       for (const emp of staffList) {
         const dMap = byEmpDate.get(emp.id) || new Map();
-        let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysOnLeave = 0, totalHours = 0;
+        let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysLeave = 0, daysMc = 0, totalHours = 0;
 
         for (const [, punches] of dMap.entries()) {
           const day = summarizeDayPunches(punches);
@@ -2193,7 +2212,7 @@
           }
         }
 
-        // Count weekday non-holiday dates in this month covered by Approved Leave (when not punched in)
+        // Count weekday non-holiday dates in this month covered by Approved Leave or MC (when not punched in)
         for (let d = 1; d <= meta.daysInMonth; d++) {
           const dow = new Date(meta.year, meta.month - 1, d).getDay();
           if (dow === 0 || dow === 6) continue;
@@ -2201,10 +2220,14 @@
           if (serverToday && ds > serverToday && meta.defaultWorkDays < meta.totalWorkDays) continue;
           if (holidayMap.has(ds)) continue;
           if (dMap.has(ds)) continue;
-          if (getApprovedLeaveForEmpOnDate(emp.id, ds)) daysOnLeave++;
+          const lv = getApprovedLeaveForEmpOnDate(emp.id, ds);
+          if (lv) {
+            if (isMcLeave(lv.leaveType)) daysMc++;
+            else daysLeave++;
+          }
         }
 
-        const daysAbsent = Math.max(0, workDays - daysPresent - daysOnLeave);
+        const daysAbsent = Math.max(0, workDays - daysPresent - daysLeave - daysMc);
         const rate = Math.min(100, Math.round((daysPresent / workDays) * 100));
         sumPresent += daysPresent;
         sumOnTime += daysOnTime;
@@ -2213,7 +2236,7 @@
 
         rows.push({
           id: emp.id, name: emp.name, department: emp.department || "-",
-          daysPresent, daysOnTime, daysLate, daysOnLeave, daysAbsent,
+          daysPresent, daysOnTime, daysLate, daysLeave, daysMc, daysAbsent,
           totalHours: totalHours > 0 ? totalHours.toFixed(2) + " h" : "0.00 h",
           rate
         });
@@ -2241,7 +2264,7 @@
       el.monthlyHint.textContent = "Tip: Click any employee row to open & print their individual day-by-day monthly timesheet.";
 
       if (rows.length === 0) {
-        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
+        el.monthlyDeptTbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#94a3b8;padding:22px;">No matching employees found.</td></tr>';
         return;
       }
 
@@ -2255,7 +2278,8 @@
             <td class="mono"><strong>${r.daysPresent}</strong></td>
             <td class="mono">${r.daysOnTime}</td>
             <td class="mono">${r.daysLate}</td>
-            <td class="mono" style="color:${r.daysOnLeave > 0 ? "#5eead4" : "inherit"};">${r.daysOnLeave}</td>
+            <td class="mono" style="color:${r.daysLeave > 0 ? "#5eead4" : "inherit"};">${r.daysLeave}</td>
+            <td class="mono" style="color:${r.daysMc > 0 ? "#7dd3fc" : "inherit"};">${r.daysMc}</td>
             <td class="mono">${r.daysAbsent}</td>
             <td class="mono">${esc(r.totalHours)}</td>
             <td><span class="pill ${rateCls}">${r.rate}%</span></td>
@@ -2283,7 +2307,7 @@
       }
 
       const dMap = byEmpDate.get(emp.id) || new Map();
-      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysOnLeave = 0, daysAbsent = 0, totalHours = 0;
+      let daysPresent = 0, daysOnTime = 0, daysLate = 0, daysLeave = 0, daysMc = 0, daysAbsent = 0, totalHours = 0;
       const rows = [];
 
       let monthHolidayCount = 0;
@@ -2313,7 +2337,7 @@
             : (day.stationsText || "—");
 
           rows.push({
-            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave: false,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave: false, isMc: false,
             firstIn: day.firstIn || "—",
             lastOut: day.lastOut || "—",
             totalHours: day.hoursNum > 0 ? day.hoursNum.toFixed(2) + " h" : "—",
@@ -2324,16 +2348,24 @@
           let status = "Absent";
           let stationInfo = "—";
           let isLeave = false;
+          let isMc = false;
           if (holiday) {
             status = "Holiday";
             stationInfo = `${holiday.name} (${holiday.scope})`;
           } else if (isWeekend) {
             status = "Weekend";
           } else if (approvedLeave) {
-            status = "On Leave";
-            isLeave = true;
-            daysOnLeave++;
-            stationInfo = shortLeaveLabel(approvedLeave.leaveType);
+            if (isMcLeave(approvedLeave.leaveType)) {
+              status = "MC";
+              isMc = true;
+              daysMc++;
+              stationInfo = "MC";
+            } else {
+              status = "Leave";
+              isLeave = true;
+              daysLeave++;
+              stationInfo = shortLeaveLabel(approvedLeave.leaveType);
+            }
           } else if (isFuture) {
             status = "Upcoming";
           } else {
@@ -2341,7 +2373,7 @@
           }
 
           rows.push({
-            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave,
+            date: dateStr, dayName, isWeekend, isHoliday: !!holiday, isLeave, isMc,
             firstIn: "—", lastOut: "—", totalHours: "—",
             status, stations: stationInfo
           });
@@ -2365,9 +2397,10 @@
       el.mkpi4Label.textContent = "Absent Weekdays";
       el.mkpi4Val.textContent = daysAbsent;
       const subParts = [];
-      if (daysOnLeave > 0) subParts.push(`${daysOnLeave} on leave`);
+      if (daysLeave > 0) subParts.push(`${daysLeave} leave`);
+      if (daysMc > 0) subParts.push(`${daysMc} MC`);
       if (monthHolidayCount > 0) subParts.push(`${monthHolidayCount} holiday${monthHolidayCount === 1 ? "" : "s"}`);
-      el.mkpi4Sub.textContent = subParts.length > 0 ? `Excl. ${subParts.join(" & ")}` : "Excl. weekends, leave & holidays";
+      el.mkpi4Sub.textContent = subParts.length > 0 ? `Excl. ${subParts.join(", ")}` : "Excl. weekends, leave, MC & holidays";
 
       el.monthlyPrintMeta.textContent = `Monthly Attendance Timesheet (${meta.label}) • ${emp.name} (${emp.id}) • Dept: ${emp.department || "General"} • Work Start: ${workStartTime}`;
       el.monthlyCountInfo.textContent = `Daily Breakdown — ${emp.name} (${emp.id}) • ${meta.label} (${meta.daysInMonth} days)`;
@@ -2378,11 +2411,12 @@
         if (r.status === "On Time") cls = "green";
         else if (r.status === "Late") cls = "amber";
         else if (r.status === "Absent") cls = "red";
-        else if (r.status === "On Leave") cls = "teal";
+        else if (r.status === "Leave") cls = "teal";
+        else if (r.status === "MC") cls = "cyan";
         else if (r.status === "Holiday") cls = "purple";
         else if (r.status === "Weekend Duty" || r.status === "Holiday Duty") cls = "blue";
-        const rowCls = r.isHoliday ? "holiday-row" : (r.isLeave ? "leave-row" : (r.isWeekend ? "weekend-row" : ""));
-        const stColor = r.isHoliday ? "#d8b4fe" : (r.isLeave ? "#5eead4" : "#94a3b8");
+        const rowCls = r.isHoliday ? "holiday-row" : (r.isMc ? "mc-row" : (r.isLeave ? "leave-row" : (r.isWeekend ? "weekend-row" : "")));
+        const stColor = r.isHoliday ? "#d8b4fe" : (r.isMc ? "#7dd3fc" : (r.isLeave ? "#5eead4" : "#94a3b8"));
         const stationTd = compact
           ? `<td class="col-station" title="${esc(r.stations)}">${esc(r.stations)}</td>`
           : `<td style="font-size:0.8rem;color:${stColor};">${esc(r.stations)}</td>`;
@@ -3549,8 +3583,8 @@
         const deptSlug = (el.monthlyDept.value || "All_Departments").replace(/[^a-zA-Z0-9_-]+/g, "_");
         downloadCSV(
           `KVKU_Monthly_Summary_${ym}_${deptSlug}.csv`,
-          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "On_Leave", "Absent", "Total_Hours", "Attendance_Pct"],
-          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysOnLeave, r.daysAbsent, r.totalHours, r.rate + "%"])
+          ["Month", "Employee_ID", "Full_Name", "Department", "Days_Present", "On_Time", "Late", "Leave", "MC", "Absent", "Total_Hours", "Attendance_Pct"],
+          currentMonthlySummaryRows.map(r => [ym, r.id, r.name, r.department, r.daysPresent, r.daysOnTime, r.daysLate, r.daysLeave, r.daysMc, r.daysAbsent, r.totalHours, r.rate + "%"])
         );
       } else {
         const empId = el.monthlyEmpSelect.value || "employee";
@@ -3637,7 +3671,7 @@
       const q = el.dailySearch.value.trim().toLowerCase();
       const filtered = currentDailyRows.filter(r => {
         if (dept && r.department !== dept) return false;
-        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "On Leave")) return false;
+        if (st === "Present" && (r.status === "Absent" || r.status === "Holiday" || r.status === "Leave" || r.status === "MC")) return false;
         if (st && st !== "Present" && r.status !== st) return false;
         if (q && !(r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.department.toLowerCase().includes(q))) return false;
         return true;
